@@ -1,54 +1,15 @@
-/* projects.ts: saving projects through server.py, and the project browser. */
-import type { Doc, PhotoRef, PhotoSource, Roles } from './types';
+/* projects.ts: the dialog with all saved projects. */
 import { $, reason } from './dom';
-import { folderPhoto } from './folder';
+import { type ProjectCard, advice, store } from './store';
 import { newId, photosText } from './util';
-
-const at = (id: string, rest = '') => `api/projects/${id}${rest}`;
-
-async function call(url: string, options?: RequestInit) {
-  const res = await fetch(url, options);
-  if (!res.ok) throw new Error(`сервер ответил ${res.status}`);
-  return res;
-}
-
-/** project.json */
-export interface ProjectFile { version: number; name: string; doc: Doc; roles: Roles; photos: PhotoRef[] }
-interface ProjectCard { id: string; name: string; photos: number; updated: number; preview: boolean }
-
-export const store = {
-  available: false, // false when index.html was opened without the launcher
-  async list(): Promise<ProjectCard[]> {
-    return (await (await call('api/projects')).json()).projects;
-  },
-  async connect(): Promise<ProjectCard[]> {
-    try {
-      const list = await store.list();
-      store.available = true;
-      return list;
-    } catch {
-      return [];
-    }
-  },
-  load: async (id: string): Promise<ProjectFile> => (await call(at(id))).json(),
-  save: (id: string, data: ProjectFile, leaving = false) =>
-    call(at(id), { method: 'PUT', body: JSON.stringify(data), keepalive: leaving }),
-  savePreview: (id: string, blob: Blob) => call(at(id, '/preview.jpg'), { method: 'PUT', body: blob }),
-  savePhoto: (id: string, key: string, blob: Blob) => call(at(id, `/photos/${key}.jpg`), { method: 'PUT', body: blob }),
-  copy: (id: string, to: string, name: string) => call(at(id, `/copy?to=${to}&name=${encodeURIComponent(name)}`), { method: 'POST' }),
-  remove: (id: string) => call(at(id), { method: 'DELETE' }),
-};
-
-/** Turn a saved reference {id, name} into something loadFiles can read. */
-export const photoSource = (project: string, ref: PhotoRef): PhotoSource =>
-  ref.id.startsWith('folder:') ? folderPhoto(ref.name)
-    : { ...ref, type: '', url: at(project, `/photos/${ref.id.slice(5)}.jpg`) };
 
 interface BrowserActions {
   open(id: string): void;
   rename(id: string, name: string): Promise<void>;
   removed(id: string): Promise<void>;
   beforeList(): Promise<void>; // save what is open
+  toFile(id: string): Promise<void>;
+  fromFile(files: File[]): void;
 }
 export function setupProjectBrowser(on: BrowserActions) {
   const dialog = $('projects'), grid = $('projects-grid');
@@ -70,7 +31,7 @@ export function setupProjectBrowser(on: BrowserActions) {
     if (p.preview) {
       const img = new Image();
       img.alt = '';
-      img.src = `${at(p.id, '/preview.jpg')}?t=${p.updated}`;
+      store.preview(p.id).then(({ url, done }) => { img.onload = () => done?.(); img.src = url; }).catch(console.error);
       open.append(img);
     }
     const name = document.createElement('input');
@@ -97,10 +58,11 @@ export function setupProjectBrowser(on: BrowserActions) {
         return;
       }
       remove.dataset.sure = '1';
-      remove.textContent = 'Точно в Корзину?';
+      remove.textContent = store.server ? 'Точно в Корзину?' : 'Точно, насовсем?';
       setTimeout(() => { delete remove.dataset.sure; remove.textContent = 'Удалить'; }, 3500);
     });
     tools.append(
+      button('В файл', 'Сохранить файлом', () => attempt(() => on.toFile(p.id))),
       button('Копия', 'Сделать копию:', () => attempt(async () => {
         await store.copy(p.id, newId(), `${p.name} копия`);
         await show();
@@ -114,7 +76,7 @@ export function setupProjectBrowser(on: BrowserActions) {
       await fn();
     } catch (err) {
       console.error(err);
-      $('projects-note').textContent = `Не получилось: ${reason(err)}. Окно Терминала со студией открыто?`;
+      $('projects-note').textContent = `Не получилось: ${reason(err)}.${advice()}`;
     }
   }
 
@@ -130,6 +92,13 @@ export function setupProjectBrowser(on: BrowserActions) {
     $('projects-note').textContent = '';
     dialog.showModal();
     attempt(show);
+  });
+  $('project-load').addEventListener('click', () => $('project-files').click());
+  $('project-files').addEventListener('change', () => {
+    const files = [...$('project-files').files!];
+    $('project-files').value = '';
+    dialog.close();
+    on.fromFile(files);
   });
   $('projects-close').addEventListener('click', () => dialog.close());
 }

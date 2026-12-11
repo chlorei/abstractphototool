@@ -10,6 +10,8 @@ interface ViewerOptions {
   onChange(): void;
   onLayout(rects: Rect[], mode: string): void;
   onPlace(slide: number, x: number, y: number): void; // a click, in fractions of the slide
+  /** A press at (x, y) that may take hold of something: returns what to do while it moves. */
+  grab(rects: Rect[], x: number, y: number): ((x: number, y: number) => void) | null;
   overlay(ctx: Ctx, rects: Rect[]): void;
 }
 export interface Viewer extends Point {
@@ -23,6 +25,8 @@ export interface Viewer extends Point {
   setMode(mode: string): void;
   goTo(slide: number): void;
   draw(): void;
+  slideAt(x: number, y: number): number; // the slide under a point of the window, or -1
+  rects(): Rect[]; // where the slides are
   attach(canvas: Canvas): void;
 }
 
@@ -90,6 +94,12 @@ export function createViewer(stage: Stage, o: ViewerOptions) {
     return Array.from({ length: f.count }, (_, i) => ({ x: q.x + (i - view.pos) * w, y: q.y, w, h: f.h * q.scale }));
   }
 
+  view.rects = rects;
+  view.slideAt = (x, y) => {
+    const all = rects(), hit = (q: Rect) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h;
+    return view.mode === 'slide' ? (hit(all[view.slide]) ? view.slide : -1) : all.findIndex(hit);
+  };
+
   view.draw = () => {
     stage.clear();
     const art = o.getBuffer();
@@ -113,6 +123,7 @@ export function createViewer(stage: Stage, o: ViewerOptions) {
   // ---- Pointer input -----------------------------------------------------
   view.attach = (canvas: Canvas) => {
     const pointers = new Map<number, Point>();
+    let held: ReturnType<ViewerOptions['grab']> = null;
     let start = { x: 0, y: 0, pos: 0, dragged: false };
 
     canvas.addEventListener('pointerdown', (e) => {
@@ -120,6 +131,7 @@ export function createViewer(stage: Stage, o: ViewerOptions) {
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
       start = { x: e.offsetX, y: e.offsetY, pos: view.pos, dragged: pointers.size > 1 };
+      held = pointers.size > 1 ? null : o.grab(rects(), e.offsetX, e.offsetY);
       cancelAnimationFrame(anim);
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     });
@@ -132,7 +144,9 @@ export function createViewer(stage: Stage, o: ViewerOptions) {
       if (!start.dragged && Math.hypot(now.x - start.x, now.y - start.y) < 5) return;
       start.dragged = true;
       canvas.classList.add('dragging');
-      if (view.mode === 'slide') {
+      if (held) {
+        held(now.x, now.y);
+      } else if (view.mode === 'slide') {
         const count = o.getFormat().count;
         view.pos = clamp(start.pos - (now.x - start.x) / rects()[0].w, -0.15, count - 0.85);
       } else if (pointers.size === 2) { // pinch
@@ -152,13 +166,11 @@ export function createViewer(stage: Stage, o: ViewerOptions) {
       if (!pointers.delete(e.pointerId)) return;
       if (!pointers.size) canvas.classList.remove('dragging');
       if (!start.dragged && e.type === 'pointerup') {
-        const all = rects();
-        const hit = (q: Rect) => e.offsetX >= q.x && e.offsetX < q.x + q.w && e.offsetY >= q.y && e.offsetY < q.y + q.h;
-        const i = view.mode === 'slide' ? (hit(all[view.slide]) ? view.slide : -1) : all.findIndex(hit);
+        const all = rects(), i = view.slideAt(e.offsetX, e.offsetY);
         if (i >= 0) o.onPlace(i, (e.offsetX - all[i].x) / all[i].w, (e.offsetY - all[i].y) / all[i].h);
         return;
       }
-      if (view.mode !== 'slide') return;
+      if (view.mode !== 'slide' || held) return;
       const moved = view.pos - start.pos, from = Math.round(start.pos);
       view.goTo(Math.abs(moved) > 0.12 ? from + Math.sign(moved) * Math.max(1, Math.round(Math.abs(moved))) : from);
     };

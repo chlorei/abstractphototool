@@ -4,12 +4,12 @@ import type { Canvas, Format, Point, Rect, Rng } from './types';
 // ---- Formats ---------------------------------------------------------------
 // `max` keeps the panorama under 16384 px, the widest canvas browsers accelerate.
 export const FORMATS: Record<string, Format> = {
-  portrait: { label: 'Пост 3:4, 1080 × 1440', w: 1080, h: 1440, count: 5, max: 8 },
-  landscape: { label: 'Пост горизонтальный, 1080 × 810', w: 1080, h: 810, count: 5, max: 8 },
-  story: { label: 'Сторис, 1080 × 1920', w: 1080, h: 1920, count: 1, max: 8 },
-  carousel: { label: 'Пост 4:5, 1080 × 1350', w: 1080, h: 1350, count: 5, max: 8 },
-  square: { label: 'Квадрат, 1080 × 1080', w: 1080, h: 1080, count: 3, max: 8 },
-  poster: { label: 'Постер, 1440 × 1920', w: 1440, h: 1920, count: 1, max: 8 },
+  portrait: { label: 'Пост 3:4, 1080 × 1440', w: 1080, h: 1440, count: 5, max: 15 },
+  landscape: { label: 'Пост горизонтальный, 1080 × 810', w: 1080, h: 810, count: 5, max: 15 },
+  story: { label: 'Сторис, 1080 × 1920', w: 1080, h: 1920, count: 1, max: 15 },
+  carousel: { label: 'Пост 4:5, 1080 × 1350', w: 1080, h: 1350, count: 5, max: 15 },
+  square: { label: 'Квадрат, 1080 × 1080', w: 1080, h: 1080, count: 3, max: 15 },
+  poster: { label: 'Постер, 1440 × 1920', w: 1440, h: 1920, count: 1, max: 11 },
   ultrawide: { label: 'Широкая полоса, 3840 × 1080', w: 3840, h: 1080, count: 1, max: 4 },
 };
 

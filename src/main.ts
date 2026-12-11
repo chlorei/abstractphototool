@@ -2,8 +2,8 @@
 import type { Ctx, Doc, Labels, Photo, PhotoRef, PhotoSource, Rect, Roles, Shared, Slide, Style, Values } from './types';
 import { $, outputOf, reason } from './dom';
 import { createStage } from './stage';
-import { GROUNDS, ROLES, SLIDERS, clampCount, dealLeads, mutate as mutateDoc, mutateStyle, newDoc, randomModule, reroll as rerollDoc, resizeDoc, resolveSlides, resolveTheme, setLock, upgradeDoc } from './architecture';
-import { FORMATS, count, cover, ctx2d, makeCanvas, newId, photosText, rng } from './util';
+import { GROUNDS, ROLES, SLIDERS, clampCount, copySlide as twinSlide, dealLeads, insertSlide, moveSlide, removeSlide, mutate as mutateDoc, mutateStyle, newDoc, randomModule, reroll as rerollDoc, resizeDoc, resolveSlides, resolveTheme, setLock, upgradeDoc } from './architecture';
+import { FORMATS, clamp, count, cover, ctx2d, makeCanvas, newId, photosText, rng } from './util';
 import { STYLES, applyStyle, applyTaste, captureStyle, loadList, saveList } from './styles';
 import { COMPOSITIONS, autoFocus, paletteOf } from './context';
 import { INKS, LOOKS, MODES, canAbstract } from './abstract';
@@ -14,10 +14,12 @@ import { SHAPES, makeRune } from './shapes';
 import { MASKS, MODULES } from './modules';
 import { setupFolderPicker } from './folder';
 import { MAX_PHOTOS, isImageFile, loadFiles } from './photos';
-import { downloadImages, exportImages, revealImages, saveImages as writeImages, slideImage } from './export';
+import { download, downloadImages, exportImages, revealImages, saveImages as writeImages, slideImage } from './export';
 import { setupFeed } from './feed';
 import { setupVideo } from './video';
-import { type ProjectFile, photoSource, setupProjectBrowser, store } from './projects';
+import { setupProjectBrowser } from './projects';
+import { isProjectFile, packProject, unpackProject } from './projectfile';
+import { type ProjectFile, advice, connect, photoSource, store } from './store';
 import { createViewer } from './viewer';
 import { makePlaceholders } from './placeholders';
 
@@ -103,6 +105,30 @@ function toggleLock(i: number) {
   setStatus(s.locked ? `Слайд ${i + 1} закреплён: новые варианты и ползунки его не тронут.` : `Слайд ${i + 1} откреплён.`);
 }
 
+/** Change which slides there are; `fn` returns the one to select. */
+function arrange(fn: () => number) {
+  edit(null, () => { view.slide = view.pos = fn(); });
+}
+const addSlide = (i: number) => arrange(() => insertSlide(doc, i + 1, photos, roles, dice()));
+
+/** Make photos lead: the first on slide `i`, the others on the ones after it. */
+function placeLeads(i: number, ids: string[]) {
+  const free = doc.slides.slice(i).filter((s) => !s.locked);
+  if (doc.slides[i].locked) return setStatus('Этот слайд закреплён.');
+  edit(null, () => {
+    view.slide = i;
+    if (view.mode === 'slide') view.pos = i;
+    ids.slice(0, free.length).forEach((id, k) => Object.assign(free[k], { lead: id, pinned: true }));
+  });
+}
+
+/** Bring the slide's photo closer or push it away. */
+function zoomPhoto(factor: number) {
+  const s = active(), next = clamp(Math.round(s.zoom * factor * 100) / 100, 1, MAX_ZOOM);
+  if (next !== s.zoom && !s.locked) edit(`zoom${view.slide}`, () => { s.zoom = next; });
+}
+const MAX_ZOOM = 4;
+
 function placeFocus(i: number, x: number, y: number) {
   const changed = view.slide !== i;
   view.slide = i;
@@ -142,16 +168,38 @@ function refresh() {
   syncAll();
 }
 
+/** Where a slide's focal point is, in fractions of it. */
+function focusOf(s: Slide) {
+  if (s.att) return s.att;
+  const { w, h } = FORMATS[doc.format], B = Math.round(Math.min(200, w * 0.16));
+  const auto = autoFocus(photos.find((p) => p.id === s.lead) || photos[0], w, h, B, s.zoom);
+  return { x: auto.x / w, y: auto.y / h };
+}
+
+/** Take hold of a focal point to drag it. */
+function grabFocus(rects: Rect[], x: number, y: number) {
+  if (!$('show-focus').checked) return null;
+  const i = doc.slides.findIndex((s, k) => {
+    const q = focusOf(s), r = rects[k];
+    return !s.locked && (view.mode === 'pano' || k === view.slide) && Math.hypot(r.x + q.x * r.w - x, r.y + q.y * r.h - y) < 16;
+  });
+  if (i < 0) return null;
+  lastKey = null; // each drag is its own undo step
+  return (px: number, py: number) => {
+    const r = rects[i];
+    edit(`focus${i}`, () => {
+      view.slide = i;
+      doc.slides[i].att = { x: clamp((px - r.x) / r.w), y: clamp((py - r.y) / r.h) };
+    });
+  };
+}
+
 /** Focal points, drawn on the preview only. */
 function drawOverlay(ctx: Ctx, rects: Rect[]) {
   if (!$('show-focus').checked) return;
-  const { w, h } = FORMATS[doc.format], B = Math.round(Math.min(200, w * 0.16));
   doc.slides.forEach((s, i) => {
     if (view.mode === 'slide' && i !== view.slide) return;
-    const lead = photos.find((p) => p.id === s.lead) || photos[0];
-    const auto = autoFocus(lead, w, h, B, s.zoom);
-    const q = s.att || { x: auto.x / w, y: auto.y / h };
-    const r = rects[i];
+    const q = focusOf(s), r = rects[i];
     if (!r) return;
     const x = Math.round(r.x + q.x * r.w) + 0.5, y = Math.round(r.y + q.y * r.h) + 0.5;
     const size = s.att ? 9 : 5;
@@ -336,7 +384,7 @@ async function keepStyles(list: Style[], message: string) {
     return true;
   } catch (err) {
     console.error(err);
-    setStatus(`Стили не сохранились: ${reason(err)}. Окно Терминала со студией открыто?`);
+    setStatus(`Стили не сохранились: ${reason(err)}.${advice()}`);
     return false;
   }
 }
@@ -420,7 +468,22 @@ function buildPad() {
   });
 }
 
+/** The tools under the selected slide. */
+function bindSlideTools() {
+  const on = (id: 'slide-left' | 'slide-right' | 'slide-copy' | 'slide-add' | 'slide-remove' | 'slide-fresh' | 'photo-smaller' | 'photo-bigger', fn: (i: number) => void) =>
+    $(id).addEventListener('click', () => fn(view.slide));
+  on('slide-left', (i) => arrange(() => moveSlide(doc, i, i - 1)));
+  on('slide-right', (i) => arrange(() => moveSlide(doc, i, i + 1)));
+  on('slide-copy', (i) => arrange(() => twinSlide(doc, i)));
+  on('slide-add', addSlide);
+  on('slide-remove', (i) => arrange(() => removeSlide(doc, i)));
+  on('slide-fresh', mutateOne);
+  on('photo-smaller', () => zoomPhoto(1 / 1.15));
+  on('photo-bigger', () => zoomPhoto(1.15));
+}
+
 function bindControls() {
+  bindSlideTools();
   buildTabs();
   buildStyles();
   buildModes();
@@ -446,6 +509,8 @@ function bindControls() {
   });
   $('lead-prev').addEventListener('click', () => cycleLead(-1));
   $('lead-next').addEventListener('click', () => cycleLead(1));
+  $('photo-prev').addEventListener('click', () => cycleLead(-1));
+  $('photo-next').addEventListener('click', () => cycleLead(1));
   $('lead-pin').addEventListener('click', () => edit(null, () => { active().pinned = !active().pinned; }));
   $('focus-reset').addEventListener('click', () => edit(null, () => { active().att = null; }));
   $('add-module').append(el('option', { value: '', textContent: 'Добавить слой' }), ...options(labels(MODULES)));
@@ -618,7 +683,14 @@ function syncAll() {
   $('slide-title').textContent = `Слайд ${n}`;
   $('slide-lock').textContent = locked ? 'Закреплён' : 'Закрепить';
   pressed($('slide-lock'), locked);
-  $('slide-mutate').disabled = locked;
+  $('slide-mutate').disabled = $('slide-fresh').disabled = locked;
+  $('photo-prev').disabled = $('photo-next').disabled = locked || photos.length < 2;
+  $('photo-smaller').disabled = locked || s.zoom <= 1;
+  $('photo-bigger').disabled = locked || s.zoom >= MAX_ZOOM;
+  $('slide-left').disabled = view.slide === 0;
+  $('slide-right').disabled = view.slide === doc.count - 1;
+  $('slide-add').disabled = $('slide-copy').disabled = doc.count >= FORMATS[doc.format].max;
+  $('slide-remove').disabled = doc.count <= 1;
   $('inspector').disabled = locked;
   $('shape').value = s.shape;
   $('composition').value = s.composition;
@@ -659,7 +731,7 @@ function syncAll() {
   $('save-type').disabled = $('save-what').value === 'layers';
   $('save-type').value = $('save-type').disabled ? 'png' : fileType;
   $('copy').title = `Скопировать слайд ${n}, чтобы вставить в другое приложение`;
-  $('reveal').hidden = !store.available;
+  $('reveal').hidden = !store.server;
   syncPhotos();
   syncHeads();
   syncViewer();
@@ -706,16 +778,15 @@ function syncStack(s: Slide) {
 function syncPhotos() {
   $('photos-hint').textContent = photos[0].isPlaceholder
     ? 'Это картинки для примера. Твои фото их заменят.'
-    : `Нажми на фото, и оно станет главным на слайде ${view.slide + 1}. Подпись под фото меняет, где его брать.`;
+    : `Перетащи фото на слайд или нажми, и оно станет главным на слайде ${view.slide + 1}. Подпись под фото меняет, где его брать.`;
   const uses = photos.map((p) => doc.slides.flatMap((s, i) => (s.lead === p.id ? [i + 1] : [])).join(' '));
   rebuild($('strip'), JSON.stringify([photos.map((p) => p.id), uses, roles, view.slide]), () => photos.map((p, k) => {
     const role = roles[p.id] || 'any';
     p.thumb = p.thumb || thumb(p, 72);
     const use = el('button', { className: 'use', title: p.name, ariaLabel: `Сделать главным на слайде ${view.slide + 1}: ${p.name}`, dataset: { key: `use${p.id}` } }, p.thumb);
-    use.addEventListener('click', () => {
-      if (active().locked) return setStatus('Этот слайд закреплён.');
-      edit(null, () => { Object.assign(active(), { lead: p.id, pinned: true }); });
-    });
+    use.addEventListener('click', () => placeLeads(view.slide, [p.id]));
+    use.draggable = true;
+    use.addEventListener('dragstart', (e) => e.dataTransfer!.setData(PHOTO, p.id));
     const next = el('button', { className: 'role', title: 'Где использовать это фото', dataset: { key: `role${p.id}` } }, ROLES[role]);
     next.addEventListener('click', () => {
       const keys = Object.keys(ROLES);
@@ -734,15 +805,43 @@ function syncPhotos() {
   }));
 }
 
+let carried = false; // the press on a slide's number turned into a drag
+/** Drag a slide by its number to another place in the panorama. */
+function carry(down: PointerEvent, pick: HTMLElement, i: number) {
+  carried = false;
+  if (down.button || view.mode !== 'pano') return;
+  const ends = new AbortController(), { signal } = ends;
+  let gap = i; // the slide goes before this one
+  pick.setPointerCapture(down.pointerId);
+  pick.addEventListener('pointermove', (e) => {
+    if (!carried && Math.abs(e.clientX - down.clientX) < 6) return;
+    carried = true;
+    const rects = view.rects(), slot = $('slot');
+    gap = rects.filter((r) => r.x + r.w / 2 < e.clientX).length;
+    const x = gap < rects.length ? rects[gap].x : rects[gap - 1].x + rects[gap - 1].w;
+    Object.assign(slot.style, { left: `${x - 2}px`, top: `${rects[0].y}px`, height: `${rects[0].h}px` });
+    slot.hidden = false;
+  }, { signal });
+  const stop = (e: PointerEvent) => {
+    ends.abort();
+    $('slot').hidden = true;
+    const to = gap > i ? gap - 1 : gap;
+    if (carried && e.type === 'pointerup' && to !== i) arrange(() => moveSlide(doc, i, to));
+  };
+  pick.addEventListener('pointerup', stop, { signal });
+  pick.addEventListener('pointercancel', stop, { signal });
+}
+
 function syncHeads() {
   rebuild($('heads'), JSON.stringify([doc.slides.map((s) => !!s.locked), view.slide]), () => doc.slides.map((s, i) => {
     const pick = el('button', { className: 'pick', ariaLabel: `Выбрать слайд ${i + 1}`, dataset: { key: `pick${i}` } }, String(i + 1));
     pressed(pick, i === view.slide);
-    pick.addEventListener('click', () => selectSlide(i));
+    pick.addEventListener('click', () => { if (!carried) selectSlide(i); });
+    pick.addEventListener('pointerdown', (e) => carry(e, pick, i));
     const lock = el('button', { className: 'lock', title: s.locked ? 'Открепить' : 'Не менять этот слайд в новых вариантах', dataset: { key: `lock${i}` } }, s.locked ? 'Закреплён' : 'Закрепить');
     pressed(lock, s.locked);
     lock.addEventListener('click', () => toggleLock(i));
-    return el('div', { className: 'head' }, pick, lock);
+    return el('div', { className: `head${s.locked ? ' locked' : ''}` }, pick, lock);
   }));
   stage.redraw(); // positions are set on layout
 }
@@ -755,7 +854,13 @@ function layoutHeads(rects: Rect[], mode: string) {
     h.style.left = `${mode === 'slide' ? rects[0].x + view.pos * r.w : r.x}px`;
     h.style.top = `${r.y}px`;
     h.style.width = `${r.w}px`;
+    h.classList.toggle('narrow', r.w < 116);
   });
+  const tools = $('slide-tools'), r = mode === 'slide' ? view.rects()[view.slide] : rects[view.slide];
+  if (tools.hidden || !r) return;
+  const { left, right, bottom } = insets(), half = tools.offsetWidth / 2, x = mode === 'slide' ? rects[0].x + view.pos * r.w : r.x;
+  tools.style.left = `${Math.max(left, Math.min(x + r.w / 2 - half, innerWidth - right - half * 2))}px`;
+  tools.style.top = `${Math.min(r.y + r.h + 10, innerHeight - bottom + 10)}px`;
 }
 
 function syncViewer() {
@@ -773,14 +878,14 @@ function insets() {
   const open = !$('hud').hidden, phone = innerWidth <= 760;
   return {
     top: open ? 88 : 24, left: 24,
-    bottom: open ? (phone ? $('hud').offsetHeight + 56 : 60) : 24,
+    bottom: open ? (phone ? $('hud').offsetHeight + 100 : 104) : 24, // room for the slide's tools
     right: open && !phone ? $('hud').offsetWidth + 24 : 24,
   };
 }
 
 function toggleHud() {
   const hide = !$('hud').hidden;
-  for (const id of ['hud', 'viewer', 'heads', 'bar']) $(id).hidden = hide;
+  for (const id of ['hud', 'viewer', 'heads', 'bar', 'slide-tools']) $(id).hidden = hide;
   $('show').hidden = !hide;
   view.relayout();
 }
@@ -796,7 +901,10 @@ function replaceLost() {
   if (lost.length) dealLeads(doc, photos, roles, dice(), lost);
 }
 
-async function addFiles(list: (File | PhotoSource)[]) {
+/** @param slide where the first photo goes; without it they only join the project */
+async function addFiles(list: (File | PhotoSource)[], slide = -1) {
+  const projects = list.filter((f): f is File => f instanceof File && isProjectFile(f));
+  if (projects.length) return openFiles(projects);
   if (loading) return setStatus('Ещё читаю прошлые фото. Подожди немного.');
   let files = list.filter(isImageFile);
   if (!files.length) return setStatus('Здесь нет фото. Подойдут JPG, PNG, WEBP и HEIC.');
@@ -820,6 +928,7 @@ async function addFiles(list: (File | PhotoSource)[]) {
       refresh();
       touch();
     }
+    if (slide >= 0 && read.length) placeLeads(slide, read.map((p) => p.id));
     const notes = [`Добавлено ${photosText(added.length)}.`];
     if (read.length > added.length) notes.push(`Уже были в проекте: ${read.length - added.length}.`);
     if (offered > files.length) notes.push(`Взял часть из ${offered}, больше ${MAX_PHOTOS} не помещается.`);
@@ -831,18 +940,30 @@ async function addFiles(list: (File | PhotoSource)[]) {
   }
 }
 
+const PHOTO = 'application/x-collage-photo'; // a photo dragged from the panel
 function bindDrop() {
   let depth = 0;
-  const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer && (e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes(PHOTO));
+  const slideOf = (e: DragEvent) => (document.querySelector('dialog[open]') ? -1 : e.clientX > innerWidth - insets().right ? -1 : view.slideAt(e.clientX, e.clientY));
   const set = (on: boolean) => document.body.classList.toggle('dropping', on);
+  /** Show what letting go here would do. */
+  const aim = (e: DragEvent) => {
+    const i = slideOf(e), mark = $('drop-slide'), own = e.dataTransfer!.types.includes(PHOTO);
+    $('drop-text').textContent = i >= 0 ? `Главным на слайд ${i + 1}` : own ? 'Отпусти фото на слайде' : 'Отпусти, чтобы добавить, или донеси до слайда';
+    mark.hidden = i < 0;
+    if (i < 0) return;
+    const r = view.rects()[i];
+    Object.assign(mark.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+  };
   addEventListener('dragenter', (e) => { if (hasFiles(e)) { depth++; set(true); } });
   addEventListener('dragleave', (e) => { if (hasFiles(e) && --depth <= 0) { depth = 0; set(false); } });
-  addEventListener('dragover', (e) => e.preventDefault());
+  addEventListener('dragover', (e) => { e.preventDefault(); if (hasFiles(e)) aim(e); });
   addEventListener('drop', (e) => {
     e.preventDefault();
     depth = 0;
     set(false);
-    if (hasFiles(e)) addFiles([...e.dataTransfer!.files]);
+    const i = slideOf(e), id = e.dataTransfer?.getData(PHOTO);
+    if (id) { if (i >= 0) placeLeads(i, [id]); } else if (hasFiles(e)) addFiles([...e.dataTransfer!.files], i);
   });
 }
 
@@ -868,6 +989,7 @@ const library = new Map<string, Photo>(); // decoded photos by id, shared betwee
 const LIBRARY_LIMIT = 90;
 
 const fileName = (name: string) => name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'коллаж';
+const savedText = () => (store.server ? 'Сохранено' : 'Сохранено в браузере');
 const note = (text: string) => { $('saved').textContent = text; };
 
 const newSession = (name: string): Session => ({ id: newId(), name, doc: null, photos: [], missing: [], roles: {}, history: [], slide: 0, stored: false, dirty: false, uploaded: new Set() });
@@ -920,19 +1042,18 @@ function save(s: Session) {
   saving = saving.then(async () => {
     try {
       for (const p of uploads) {
-        const blob = await new Promise<Blob | null>((resolve) => { p.raw.toBlob(resolve, 'image/jpeg', 0.93); });
-        await store.savePhoto(s.id, p.id.slice(5), blob!);
+        await store.savePhoto(s.id, p.id.slice(5), p.bytes!);
         s.uploaded.add(p.id);
       }
       await store.save(s.id, data);
       s.stored = true;
       rememberTabs(); // a new project is worth reopening from now on
       if (preview) await store.savePreview(s.id, (await preview)!);
-      if (s === current && !s.dirty) note('Сохранено');
+      if (s === current && !s.dirty) note(savedText());
     } catch (err) {
       console.error(err);
       s.dirty = true;
-      note('Не сохранено. Окно Терминала со студией открыто?');
+      note(store.server ? 'Не сохранено. Окно Терминала со студией открыто?' : `Не сохранено: ${reason(err)}`);
     }
   });
   return saving;
@@ -1012,7 +1133,7 @@ async function openSession(s: Session) {
     trimLibrary();
     setStatus(missing.length ? `В папке больше нет ${photosText(missing.length)} из этого проекта, поэтому он может выглядеть иначе.`
       : photos[0].isPlaceholder ? 'Это картинки для примера. Добавь свои во вкладке «Фото».' : '');
-    note(!store.available ? 'Не сохраняется: открой через start.command' : s.dirty ? 'Сохраняю' : s.stored ? 'Сохранено' : '');
+    note(!store.available ? 'Браузер не даёт сохранять проекты. Открой через start.command' : s.dirty ? 'Сохраняю' : s.stored ? savedText() : '');
   } catch (err) {
     console.error(err);
     setStatus(`Не получилось открыть ${s.name}: ${reason(err)}`);
@@ -1024,6 +1145,39 @@ async function openSession(s: Session) {
     syncTabs();
     rememberTabs();
   }
+}
+
+/** Open whole projects from files, each as a new one. */
+async function openFiles(files: File[]) {
+  for (const file of files.filter(isProjectFile)) {
+    if (loading || exporting) return setStatus('Подожди, пока закончится текущая задача.');
+    loading = true;
+    setStatus(`Открываю ${file.name}`);
+    const s = newSession('');
+    try {
+      const { data, sources } = await unpackProject(file);
+      const { photos: read } = await loadFiles(sources.filter((p) => !library.has(p.id)), (n, all) => setStatus(`Открываю ${data.name}: фото ${n} из ${all}`));
+      read.forEach((p) => library.set(p.id, p));
+      const taken = new Set([...sessions.map((q) => q.name), ...knownNames]);
+      s.name = data.name;
+      for (let n = 2; taken.has(s.name); n++) s.name = `${data.name} ${n}`;
+      Object.assign(s, { doc: data.doc, roles: data.roles, photos: data.photos, dirty: true });
+    } catch (err) {
+      setStatus(`${file.name} не открылся: ${reason(err)}.`);
+      return;
+    } finally {
+      loading = false;
+    }
+    await openSession(s);
+    if (current === s) touch(); // keep it here from now on
+  }
+}
+
+/** The whole project as one file, photos included. */
+async function toFile(id: string) {
+  const { name, blob, lost } = await packProject(id);
+  download(blob, `${fileName(name)}.collage`);
+  return `Проект «${name}» скачан одним файлом.${lost ? ` Без ${photosText(lost)}: их больше нет на месте.` : ''}`;
 }
 
 const newProject = () => openSession(newSession(freeName()));
@@ -1091,8 +1245,17 @@ function syncTabs(editing: Session | null = null) {
 
 function bindProjects() {
   $('project-new').addEventListener('click', newProject);
+  $('project-file').addEventListener('click', () => exporter('Собираю файл проекта', async () => {
+    current!.dirty = true; // one that was never changed has not been saved yet
+    stash();
+    await saveNow();
+    if (current!.dirty) throw new Error('проект не сохранился');
+    return toFile(current!.id);
+  }));
   setupProjectBrowser({
     open: openById,
+    fromFile: openFiles,
+    toFile: async (id) => setStatus(await toFile(id)),
     beforeList: async () => { stash(); await saveNow(); },
     async rename(id: string, name: string) {
       const s = sessions.find((q) => q.id === id);
@@ -1119,17 +1282,21 @@ function bindProjects() {
     },
   });
   // Last chance for an edit made within the save delay.
-  addEventListener('pagehide', () => {
+  const leave = () => {
     if (!current?.dirty || !store.available) return;
     stash();
     store.save(current.id, serialise(current), true).catch(() => {});
-  });
+  };
+  addEventListener('pagehide', leave);
+  addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
 }
 
 /** Bring back the tabs of the last visit, or the latest project, or a new one. */
 async function restore() {
-  const list = await store.connect();
-  for (const id of ['projects-open', 'reveal', 'feed-open'] as const) $(id).hidden = !store.available;
+  const list = await connect();
+  for (const id of ['projects-open', 'project-file', 'feed-open'] as const) $(id).hidden = !store.available;
+  $('reveal').hidden = !store.server;
+  $('saved').title = store.server ? 'Проекты лежат файлами в папке projects' : 'Проекты лежат в этом браузере на этом компьютере. Чтобы не потерять важный, скачай его файлом';
   [ownStyles, taste] = await Promise.all([loadList('styles'), loadList('taste')]);
   showStyles();
   knownNames = list.map((p) => p.name);
@@ -1162,7 +1329,7 @@ async function exporter(doing: string, task: () => Promise<string>) {
     setStatus(await task());
   } catch (err) {
     console.error(err);
-    setStatus(`Не получилось: ${reason(err)}.${store.available ? ' Окно Терминала со студией открыто?' : ''}`);
+    setStatus(`Не получилось: ${reason(err)}.${advice()}`);
   } finally {
     exporting = false;
     $('hud').inert = false;
@@ -1178,7 +1345,7 @@ function saveImages() {
       parts: engine.parts(view.slide), ownFocus: !!active().att,
     });
     const files = (n: number) => count(n, 'картинка', 'картинки', 'картинок');
-    if (!store.available) return `Скачано: ${files(await downloadImages(name, images))}.`;
+    if (!store.server) return `Скачано: ${files(await downloadImages(name, images))}.`;
     const n = await writeImages(name, images, (done) => setStatus(`Сохраняю картинки: ${done}`));
     return `Готово: ${files(n)} в exports/${name}`;
   });
@@ -1204,7 +1371,7 @@ const engine = createEngine(() => buffer, () => stage.redraw());
 const view = createViewer(stage, {
   getBuffer: () => buffer, getFormat: format, getInsets: insets,
   onChange: () => { if (doc.slides.length) syncViewer(); },
-  onLayout: layoutHeads, onPlace: placeFocus, overlay: drawOverlay,
+  onLayout: layoutHeads, onPlace: placeFocus, grab: grabFocus, overlay: drawOverlay,
 });
 view.attach(stage.canvas);
 

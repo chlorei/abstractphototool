@@ -237,6 +237,28 @@ export function resizeDoc(doc: Doc, photos: Photo[], roles: Roles, r: Rng) {
   if (added.length) dealLeads(doc, photos, roles, r, added);
 }
 
+// ---- Arranging slides. Each returns the index of the slide to look at. ----
+export function insertSlide(doc: Doc, at: number, photos: Photo[], roles: Roles, r: Rng) {
+  doc.slides.splice(at, 0, randomSlide(r, doc.slides[at - 1]));
+  doc.count = doc.slides.length;
+  dealLeads(doc, photos, roles, r, [at]);
+  return at;
+}
+export function copySlide(doc: Doc, i: number) {
+  doc.slides.splice(i + 1, 0, structuredClone(doc.slides[i]));
+  doc.count = doc.slides.length;
+  return i + 1;
+}
+export function removeSlide(doc: Doc, i: number) {
+  doc.slides.splice(i, 1);
+  doc.count = doc.slides.length;
+  return Math.min(i, doc.count - 1);
+}
+export function moveSlide(doc: Doc, from: number, to: number) {
+  doc.slides.splice(to, 0, ...doc.slides.splice(from, 1));
+  return to;
+}
+
 /** Inputs a slide shares with the document; a lock stores its own copy. */
 const shared = (doc: Doc, slide: Slide, photos: Photo[], roles: Roles): Shared => ({
   values: { ...doc.values, ...slide.over },

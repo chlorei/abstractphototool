@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Doc, Photo } from '../src/types';
-import { SLIDERS, clampCount, dealLeads, mutate, newDoc, reroll, resizeDoc, setLock, upgradeDoc } from '../src/architecture';
+import { SLIDERS, clampCount, copySlide, dealLeads, insertSlide, moveSlide, mutate, newDoc, removeSlide, reroll, resizeDoc, setLock, upgradeDoc } from '../src/architecture';
 import { MASKS, MODULES } from '../src/modules';
+import { renameDoc } from '../src/projectfile';
 import { BLENDS } from '../src/engine';
 import { FRAMES } from '../src/frame';
 import { SHAPES } from '../src/shapes';
@@ -127,4 +128,37 @@ it('captures a style that brings the look back', () => {
   expect(other.mode).toBe('mixed');
   expect(captureStyle(other, 'Мой').values).toEqual(style.values);
   check(other);
+});
+
+describe('arranging slides', () => {
+  const seeds = (doc: Doc) => doc.slides.map((s) => s.seed);
+  it('moves one and keeps the others in order', () => {
+    const doc = make('move'), [a, b, c, d, e] = seeds(doc);
+    expect(moveSlide(doc, 0, 3)).toBe(3);
+    expect(seeds(doc)).toEqual([b, c, d, a, e]);
+    moveSlide(doc, 3, 0);
+    expect(seeds(doc)).toEqual([a, b, c, d, e]);
+  });
+  it('adds, copies and removes without touching the rest', () => {
+    const doc = make('add'), before = copy(doc.slides);
+    expect(insertSlide(doc, 2, photos, {}, rng(1))).toBe(2);
+    check(doc);
+    expect(doc.slides.filter((_, i) => i !== 2)).toEqual(before);
+    expect(removeSlide(doc, 2)).toBe(2);
+    expect(doc.slides).toEqual(before);
+    expect(copySlide(doc, 1)).toBe(2);
+    expect(doc.slides[2]).toEqual(doc.slides[1]);
+    expect(doc.slides[2]).not.toBe(doc.slides[1]);
+    check(doc);
+  });
+  it('selects the neighbour when the last slide goes', () => {
+    const doc = make('last');
+    expect(removeSlide(doc, 4)).toBe(3);
+  });
+});
+
+it('renames photos everywhere in a document', () => {
+  const doc = make('rename');
+  setLock(doc, doc.slides[0], photos, {}, true);
+  expect(JSON.stringify(renameDoc(doc, (id) => `new-${id}`))).not.toMatch(/"[abcd]"/);
 });

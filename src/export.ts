@@ -1,6 +1,7 @@
 /* export.ts: finished images, saved to the project's folder or downloaded. */
 import type { Canvas, Format, NamedBlob, Photo, SlideParts } from './types';
 import JSZip from 'jszip';
+import { call } from './store';
 import { ctx2d, makeCanvas } from './util';
 import { MODULES } from './modules';
 import { soloSlide } from './architecture';
@@ -76,12 +77,6 @@ export async function* exportImages(art: Canvas, format: Format, { what, type, s
 
 // ---- Saving to exports/<project>/ through server.py ----
 const at = (project: string, rest = '') => `api/exports${rest}?project=${encodeURIComponent(project)}`;
-async function call(url: string, options?: RequestInit) {
-  const res = await fetch(url, options);
-  if (!res.ok) throw new Error(`сервер ответил ${res.status}`);
-  return res;
-}
-
 /** Write images into the project's folder. @returns number of files written */
 export async function saveImages(project: string, images: Images, progress: (done: number) => void) {
   const { version } = await (await call(at(project))).json();

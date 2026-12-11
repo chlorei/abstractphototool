@@ -2,6 +2,7 @@
 /projects/
 /feed/
 /exports/
+*.collage
 /styles.json
 /taste.json
 *.jpg

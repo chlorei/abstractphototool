@@ -6,7 +6,7 @@ import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { FORMATS, clamp, count, ctx2d } from './util';
 import { resolveSlides, resolveTheme } from './architecture';
 import { createMotion } from './motion';
-import { store } from './projects';
+import { store } from './store';
 import { download as downloadFile, revealImages, saveImages } from './export';
 
 const FPS = 30;
@@ -158,7 +158,7 @@ export function setupVideo(on: VideoActions) {
       : 'Ролик зациклен: конец переходит в начало без рывка.';
     $('video-options').disabled = !!saving;
     $('video-save').textContent = saving ? 'Остановить' : 'Сохранить MP4';
-    $('video-reveal').hidden = !store.available;
+    $('video-reveal').hidden = !store.server;
   }
 
   async function* films(alive: () => boolean) {
@@ -188,8 +188,8 @@ export function setupVideo(on: VideoActions) {
     try {
       const { project } = on.state(), list = films(alive);
       const files = (n: number) => count(n, 'видео', 'видео', 'видео');
-      const n = store.available ? await saveImages(project, list, () => {}) : await download(project, list);
-      say(!alive() ? 'Остановлено.' : store.available ? `Готово: ${files(n)} в exports/${project}` : `Скачано: ${files(n)}.`);
+      const n = store.server ? await saveImages(project, list, () => {}) : await download(project, list);
+      say(!alive() ? 'Остановлено.' : store.server ? `Готово: ${files(n)} в exports/${project}` : `Скачано: ${files(n)}.`);
     } catch (err) {
       fail(err);
     }

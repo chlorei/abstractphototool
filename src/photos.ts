@@ -153,6 +153,7 @@ export class Photo {
   info: Analysis;
   glow: Canvas;
   range?: Pair; // dark and light end, worked out when the abstract picture needs it
+  bytes?: Blob; // what a project keeps of it
   small?: Canvas; // pictures for the panel, made when first shown
   thumb?: Canvas;
   private toned: Canvas | null;
@@ -214,14 +215,7 @@ const isHeic = (f: File) => /hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name
 export const isImageFile = (f: { name: string; type: string }) =>
   /^image\//.test(f.type) || /\.(jpe?g|png|webp|hei[cf])$/i.test(f.name);
 
-async function decode(source: File | PhotoSource, lane: number) {
-  let file = source as File;
-  if ('url' in source) {
-    const res = await fetch(source.url);
-    if (!res.ok) throw new Error(`сервер ответил ${res.status}`);
-    const blob = await res.blob();
-    file = new File([blob], source.name, { type: blob.type });
-  }
+async function decode(file: File, lane: number) {
   try {
     return await createImageBitmap(file); // applies EXIF rotation
   } catch (err) {
@@ -231,8 +225,30 @@ async function decode(source: File | PhotoSource, lane: number) {
   }
 }
 
+/** A photo, drawn from the very bytes a project keeps, so it looks the same next time. */
+async function read(source: File | PhotoSource, lane: number) {
+  let bytes: Blob, id: string, bitmap: ImageBitmap;
+  if ('read' in source) {
+    ({ id } = source);
+    bytes = await source.read();
+    bitmap = await decode(new File([bytes], source.name, { type: bytes.type }), lane);
+  } else {
+    id = await contentId(source);
+    const original = await decode(source, lane), copy = resized(original, FULL_SIDE);
+    original.close();
+    bytes = await new Promise<Blob>((resolve, reject) => {
+      copy.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('не хватило памяти'))), 'image/jpeg', 0.93);
+    });
+    bitmap = await createImageBitmap(bytes);
+  }
+  const photo = new Photo(bitmap, source.name, id);
+  photo.bytes = bytes;
+  bitmap.close();
+  return photo;
+}
+
 /** Content hash, so the same upload is recognised in any project. */
-async function fileId(file: File) {
+export async function contentId(file: Blob) {
   if (!window.crypto?.subtle) return `file:${newId()}`;
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
   return `file:${[...digest.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
@@ -250,9 +266,7 @@ export async function loadFiles(files: (File | PhotoSource)[], onProgress: (done
     while (cursor < files.length) {
       const i = cursor++;
       try {
-        const file = files[i], bitmap = await decode(file, lane);
-        slots[i] = new Photo(bitmap, file.name, 'id' in file ? file.id : await fileId(file));
-        bitmap.close();
+        slots[i] = await read(files[i], lane);
       } catch (err) {
         console.error(`Could not read ${files[i].name}`, err);
         failed.push(files[i].name);

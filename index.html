@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
+  <script>if (location.protocol === 'file:') location.replace('dist/index.html');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Студия коллажей</title>
   <link rel="icon" href="data:,">
@@ -10,12 +11,29 @@
 <body>
   <main id="stage" aria-label="Картинка"></main>
   <div id="heads" role="group" aria-label="Слайды"></div>
+  <div id="slot" hidden></div>
+  <div id="slide-tools" role="toolbar" aria-label="Выбранный слайд">
+    <button id="slide-left" type="button" title="Сдвинуть слайд влево. Ещё слайд можно тащить за номер" aria-label="Сдвинуть слайд влево">←</button>
+    <button id="slide-right" type="button" title="Сдвинуть слайд вправо. Ещё слайд можно тащить за номер" aria-label="Сдвинуть слайд вправо">→</button>
+    <i></i>
+    <button id="photo-prev" type="button" title="Другое главное фото" aria-label="Предыдущее главное фото">‹</button>
+    <span>Фото</span>
+    <button id="photo-next" type="button" title="Другое главное фото" aria-label="Следующее главное фото">›</button>
+    <button id="photo-smaller" type="button" title="Отдалить фото" aria-label="Отдалить фото">−</button>
+    <button id="photo-bigger" type="button" title="Приблизить фото" aria-label="Приблизить фото">+</button>
+    <i></i>
+    <button id="slide-fresh" type="button" title="Новый вариант только этого слайда">Новый вид</button>
+    <button id="slide-copy" type="button" title="Такой же слайд рядом">Копия</button>
+    <button id="slide-add" type="button" title="Новый слайд справа от этого">Добавить слайд</button>
+    <button id="slide-remove" type="button" title="Вернуть можно кнопкой ↩">Убрать</button>
+  </div>
 
   <header id="bar">
     <div id="tabs" role="group" aria-label="Открытые проекты"></div>
     <button id="project-new" type="button" title="Новый проект" aria-label="Новый проект">+</button>
     <button id="projects-open" type="button">Все проекты</button>
     <span id="saved" role="status"></span>
+    <button id="project-file" type="button" title="Весь проект вместе с фото одним файлом: на память, другу или на другой компьютер">Проект в файл</button>
   </header>
 
   <nav id="viewer" aria-label="Просмотр">
@@ -205,6 +223,8 @@
 
   <button id="show" type="button" hidden>Панель <kbd>H</kbd></button>
   <input id="files" type="file" multiple hidden accept="image/jpeg,image/png,image/webp,.heic,.heif">
+  <input id="project-files" type="file" multiple hidden accept=".collage">
+  <input id="feed-files" type="file" multiple hidden accept="image/jpeg,image/png,image/webp,.heic,.heif">
   <input id="directory" type="file" webkitdirectory hidden>
 
   <dialog id="folder" aria-labelledby="folder-title">
@@ -224,6 +244,7 @@
   <dialog id="projects" aria-labelledby="projects-title">
     <header>
       <h2 id="projects-title">Проекты</h2>
+      <button id="project-load" type="button">Открыть файл</button>
       <button id="projects-close" type="button">Закрыть</button>
     </header>
     <p id="projects-note" role="status"></p>
@@ -234,6 +255,7 @@
     <header>
       <h2 id="feed-title">В моей ленте</h2>
       <button id="feed-add" type="button" title="Оставить обложку здесь как уже выложенный пост">Уже выложил</button>
+      <button id="feed-load" type="button" title="Прошлые посты, чтобы было с чем сравнить">Добавить посты</button>
       <button id="feed-close" type="button">Закрыть</button>
     </header>
     <p id="feed-note" role="status"></p>
@@ -288,7 +310,8 @@
     </div>
   </dialog>
 
-  <div id="drop" aria-hidden="true"><p>Отпусти фото, чтобы добавить</p></div>
+  <div id="drop-slide" hidden></div>
+  <div id="drop" aria-hidden="true"><p id="drop-text"></p></div>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

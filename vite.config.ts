@@ -28,7 +28,10 @@ function plainScript(): Plugin {
     apply: 'build',
     transformIndexHtml: {
       order: 'post',
-      handler: (html) => html.replace('<script type="module" crossorigin', '<script defer').replace('<link rel="stylesheet" crossorigin', '<link rel="stylesheet"'),
+      handler: (html) => html
+        .replace(/ *<script>if \(location\.protocol.*<\/script>\n/, '') // sends a double click on the source page here
+        .replace('<script type="module" crossorigin', '<script defer')
+        .replace('<link rel="stylesheet" crossorigin', '<link rel="stylesheet"'),
     },
   };
 }

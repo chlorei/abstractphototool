@@ -4,8 +4,13 @@ import { $ } from './dom';
 import { photosText } from './util';
 
 const url = (kind: string, name: string) => `api/${kind}?name=${encodeURIComponent(name)}`;
+async function fetchPhoto(name: string) {
+  const res = await fetch(url('photo', name));
+  if (!res.ok) throw new Error(`сервер ответил ${res.status}`);
+  return res.blob();
+}
 /** A project-folder photo as loadFiles wants it. */
-export const folderPhoto = (name: string): PhotoSource => ({ id: `folder:${name}`, name, type: '', url: url('photo', name) });
+export const folderPhoto = (name: string): PhotoSource => ({ id: `folder:${name}`, name, type: '', read: () => fetchPhoto(name) });
 
 /**
  * @param roomLeft () => how many more photos the app can take
@@ -54,6 +59,7 @@ export function setupFolderPicker(roomLeft: () => number, onPick: (photos: Photo
   $('from-folder').addEventListener('click', async () => {
     let data: { folder: string; photos: string[] };
     try {
+      if (location.protocol === 'file:') throw new Error('no server');
       const res = await fetch('api/photos');
       if (!res.ok) throw new Error(String(res.status));
       data = await res.json();

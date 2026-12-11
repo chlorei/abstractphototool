@@ -64,8 +64,8 @@ export interface Style {
   slides?: { shape?: string; composition: string; modules: Omit<ModuleState, 'seed'>[] }[];
 }
 export interface PhotoRef { id: string; name: string }
-/** A photo served by server.py; loadFiles takes these as well as Files. */
-export interface PhotoSource extends PhotoRef { type: string; url: string }
+/** A photo kept somewhere; loadFiles takes these as well as Files. */
+export interface PhotoSource extends PhotoRef { type: string; read(): Promise<Blob> }
 
 // ---- What the engine draws from ----
 export interface Palette { swatches: Colour[]; hues: number[]; pastel: Colour }

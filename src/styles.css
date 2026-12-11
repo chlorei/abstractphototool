@@ -91,6 +91,22 @@ details > label { display: block; margin-top: 8px; }
 .head .pick[aria-pressed=true] { color: #17181a; background: var(--text); }
 .head .lock[aria-pressed=true] { color: #10202c; background: var(--ice); }
 
+/* Many slides: only the numbers fit, and blue ones are locked */
+.head.narrow .lock { display: none; }
+.head.narrow.locked .pick { color: #10202c; background: var(--ice); }
+.head.narrow.locked .pick[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--text); }
+
+/* The selected slide's own tools, right under it */
+#slide-tools { position: fixed; display: flex; align-items: center; gap: 2px; max-width: calc(100vw - var(--side) - 48px); overflow-x: auto; scrollbar-width: none; padding: 3px; border-radius: 5px; background: var(--panel); }
+#slide-tools button { flex: none; background: none; padding: 5px 8px; }
+#slide-tools button:hover:not(:disabled) { background: var(--raise-2); }
+#slide-tools span { color: var(--mute); }
+#slide-tools i { flex: none; width: 1px; height: 18px; margin: 0 5px; background: var(--raise-2); }
+.head .pick { cursor: grab; touch-action: none; }
+#slot { position: fixed; width: 4px; background: var(--ice); pointer-events: none; }
+#drop-slide { position: fixed; outline: 4px solid var(--ice); outline-offset: -4px; pointer-events: none; display: none; }
+.dropping #drop-slide { display: block; }
+
 /* ---- Sidebar ---- */
 #hud { position: fixed; top: 0; right: 0; bottom: 0; width: var(--side); background: var(--panel); display: flex; flex-direction: column; }
 .generate { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 16px 10px; }
@@ -182,13 +198,17 @@ fieldset:disabled { opacity: .45; }
 .project input { background: none; padding: 4px 0; font-size: 15px; font-weight: 600; }
 .project p { color: var(--mute); margin-bottom: 6px; }
 
-#drop { position: fixed; inset: 0; display: none; place-items: center; background: rgb(27 28 30 / .88); pointer-events: none; }
-#drop p { font-size: 32px; letter-spacing: -.02em; }
-.dropping #drop { display: grid; }
+/* Leaves the slides in sight, since a photo can go straight onto one */
+#drop { position: fixed; top: 56px; left: 0; right: var(--side); display: none; justify-content: center; pointer-events: none; }
+#drop p { padding: 10px 16px; border-radius: 5px; background: var(--text); color: #17181a; font-size: 15px; font-weight: 600; }
+.dropping #drop { display: flex; }
 
 @media (max-width: 760px) {
   #bar { right: 0; }
   #saved { display: none; }
+  #project-file { margin-left: auto; }
+  #drop { right: 0; }
+  #slide-tools { max-width: calc(100vw - 48px); }
   #viewer { bottom: calc(54dvh + 8px); }
   #hud { top: auto; left: 0; width: auto; height: 54dvh; }
   .thumb .remove { opacity: 1; }

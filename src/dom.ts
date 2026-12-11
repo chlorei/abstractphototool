@@ -2,6 +2,21 @@
 
 export interface Elements {
   'project-new': HTMLButtonElement;
+  'project-file': HTMLButtonElement;
+  'slide-left': HTMLButtonElement;
+  'slide-right': HTMLButtonElement;
+  'photo-prev': HTMLButtonElement;
+  'photo-next': HTMLButtonElement;
+  'photo-smaller': HTMLButtonElement;
+  'photo-bigger': HTMLButtonElement;
+  'slide-fresh': HTMLButtonElement;
+  'slide-copy': HTMLButtonElement;
+  'slide-add': HTMLButtonElement;
+  'slide-remove': HTMLButtonElement;
+  'project-load': HTMLButtonElement;
+  'feed-load': HTMLButtonElement;
+  'project-files': HTMLInputElement;
+  'feed-files': HTMLInputElement;
   'projects-open': HTMLButtonElement;
   'view-pano': HTMLButtonElement;
   'view-slide': HTMLButtonElement;

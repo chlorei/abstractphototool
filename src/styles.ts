@@ -7,7 +7,7 @@ import { clamp } from './util';
 import { MODULES } from './modules';
 import { SHAPES } from './shapes';
 import { COMPOSITIONS } from './context';
-import { store } from './projects';
+import { call, store } from './store';
 
 const film = (values: Values) => ({ mode: 'abstract', tone: true, values: { mix: 1, amount: 100, ...NEUTRAL, ...values } });
 const module = (type: string, variant: string, rest: Partial<ModuleState> = {}) => ({ type, variant, on: true, mask: 'none', blend: 'normal', ...rest });
@@ -89,7 +89,7 @@ export function applyTaste(doc: Doc, liked: Style, r: Rng) {
 //      Kept in <name>.json through server.py, else in this browser.
 export async function loadList(name: string): Promise<Style[]> {
   try {
-    const list = store.available ? await (await fetch(`api/${name}`)).json() : JSON.parse(localStorage.getItem(`collage-${name}`)!);
+    const list = store.server ? await (await fetch(`api/${name}`)).json() : JSON.parse(localStorage.getItem(`collage-${name}`)!);
     return Array.isArray(list) ? list.filter((s) => s?.name && s.values) : [];
   } catch (err) {
     console.error(`Could not read ${name}`, err);
@@ -98,7 +98,6 @@ export async function loadList(name: string): Promise<Style[]> {
 }
 export async function saveList(name: string, list: Style[]) {
   const body = JSON.stringify(list);
-  if (!store.available) { localStorage.setItem(`collage-${name}`, body); return; }
-  const res = await fetch(`api/${name}`, { method: 'PUT', body });
-  if (!res.ok) throw new Error(`сервер ответил ${res.status}`);
+  if (!store.server) { localStorage.setItem(`collage-${name}`, body); return; }
+  await call(`api/${name}`, { method: 'PUT', body });
 }
