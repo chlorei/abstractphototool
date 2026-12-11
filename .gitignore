@@ -1,0 +1,24 @@
+# Личное: фото, проекты, стили и лайки остаются на компьютере
+/projects/
+/feed/
+/exports/
+/styles.json
+/taste.json
+*.jpg
+*.jpeg
+*.JPG
+*.JPEG
+*.png
+*.PNG
+*.heic
+*.HEIC
+*.heif
+*.webp
+*.mov
+*.MOV
+*.mp4
+*.AAE
+
+.DS_Store
+__pycache__/
+*.part

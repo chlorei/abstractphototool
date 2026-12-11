@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Студия коллажей</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="stage" aria-label="Картинка"></main>
+  <div id="heads" role="group" aria-label="Слайды"></div>
+
+  <header id="bar">
+    <div id="tabs" role="group" aria-label="Открытые проекты"></div>
+    <button id="project-new" type="button" title="Новый проект" aria-label="Новый проект">+</button>
+    <button id="projects-open" type="button">Все проекты</button>
+    <span id="saved" role="status"></span>
+  </header>
+
+  <nav id="viewer" aria-label="Просмотр">
+    <button id="view-pano" type="button" aria-pressed="true">Панорама</button>
+    <button id="view-slide" type="button" aria-pressed="false">По слайдам</button>
+    <span id="pager" hidden>
+      <button id="prev" type="button" aria-label="Предыдущий слайд">‹</button>
+      <output id="page"></output>
+      <button id="next" type="button" aria-label="Следующий слайд">›</button>
+    </span>
+    <button id="feed-open" type="button" hidden>В моей ленте</button>
+    <button id="fit" type="button" hidden>Вписать</button>
+  </nav>
+
+  <aside id="hud" aria-label="Управление">
+    <div class="generate">
+      <button id="mutate" type="button" class="primary" title="Всё новое на каждом незакреплённом слайде">Новый вариант <kbd>M</kbd></button>
+      <button id="reroll" type="button" title="Настройки те же, рисунок другой (пробел)">Перемешать</button>
+      <button id="undo" type="button" title="Отменить (⌘Z)" aria-label="Отменить">↩</button>
+      <button id="variants-open" type="button" title="Показать сразу 12 вариантов">Выбрать из 12 <kbd>V</kbd></button>
+    </div>
+    <div id="modes" class="scope" role="group" aria-label="Режим"></div>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" type="button" id="tab-slide" aria-controls="panel-slide">Вид</button>
+      <button role="tab" type="button" id="tab-photos" aria-controls="panel-photos">Фото</button>
+      <button role="tab" type="button" id="tab-canvas" aria-controls="panel-canvas">Формат</button>
+      <button role="tab" type="button" id="tab-shapes" data-for="collage" aria-controls="panel-shapes">Фигуры</button>
+    </div>
+
+    <div class="panels">
+      <section role="tabpanel" id="panel-slide" aria-labelledby="tab-slide">
+        <div>
+          <span class="label" id="styles-label">Мои стили</span>
+          <div id="styles" role="group" aria-labelledby="styles-label"></div>
+          <div id="style-form" class="row" hidden>
+            <input id="style-name" type="text" maxlength="24" placeholder="Название стиля" aria-label="Название стиля" autocomplete="off">
+            <button id="style-save" type="button">Сохранить</button>
+          </div>
+          <label class="check"><input id="mine" type="checkbox"> Новые варианты только в моих стилях</label>
+        </div>
+        <div class="scope" role="group" aria-label="Что меняют ползунки">
+          <button id="scope-all" type="button" aria-pressed="true">Все слайды</button>
+          <button id="scope-one" type="button" aria-pressed="false"></button>
+        </div>
+        <div>
+          <div id="sliders-main" data-for="abstract"></div>
+          <div id="sliders-space" data-for="collage"></div>
+          <div id="sliders-photos"></div>
+        </div>
+
+        <details id="tune">
+          <summary>Настроить</summary>
+          <div class="inside">
+            <div data-for="abstract">
+              <span class="label" id="looks-label">Эффекты</span>
+              <div id="looks" role="group" aria-labelledby="looks-label"></div>
+            </div>
+            <details id="tune-film" data-for="abstract">
+              <summary>Плёнка</summary>
+              <div id="sliders-film"></div>
+            </details>
+            <details id="tune-form" data-for="abstract">
+              <summary>Форма</summary>
+              <div id="sliders-form"></div>
+            </details>
+            <details id="tune-colour" data-for="abstract">
+              <summary>Цвет</summary>
+              <div id="sliders-colour"></div>
+              <label>Палитра для перекраски <select id="inks"></select></label>
+            </details>
+            <div id="sliders-collage" data-for="collage"></div>
+            <div id="sliders-both"></div>
+          </div>
+        </details>
+
+        <details id="this-slide">
+          <summary id="slide-title"></summary>
+          <div class="inside">
+            <div class="row">
+              <button id="slide-mutate" type="button" title="Новое только на этом слайде">Новый вариант слайда</button>
+              <button id="slide-lock" type="button" aria-pressed="false"></button>
+            </div>
+            <fieldset id="inspector">
+              <div class="row lead">
+                <button id="lead-prev" type="button" aria-label="Предыдущее главное фото">‹</button>
+                <span id="lead-thumb"></span>
+                <button id="lead-next" type="button" aria-label="Следующее главное фото">›</button>
+                <button id="lead-pin" type="button" aria-pressed="false" title="Не менять фото в новых вариантах">Не менять фото</button>
+                <button id="focus-reset" type="button" title="Вернуть центр на главное в кадре">Центр</button>
+              </div>
+              <div class="pair" data-for="collage">
+                <label>Фигуры <select id="shape"></select></label>
+                <label>Композиция <select id="composition"></select></label>
+              </div>
+              <ol id="stack" data-for="collage"></ol>
+              <select id="add-module" data-for="collage" aria-label="Добавить слой"></select>
+            </fieldset>
+          </div>
+        </details>
+      </section>
+
+      <section role="tabpanel" id="panel-canvas" aria-labelledby="tab-canvas" hidden>
+        <label>Размер <select id="format"></select></label>
+        <div class="row count">
+          <span>Слайдов</span>
+          <button id="fewer" type="button" aria-label="Меньше слайдов">−</button>
+          <output id="count"></output>
+          <button id="more" type="button" aria-label="Больше слайдов">+</button>
+        </div>
+        <div data-for="collage">
+          <span class="label" id="ground-label">Фон</span>
+          <div id="grounds" role="group" aria-labelledby="ground-label"></div>
+        </div>
+        <div>
+          <label class="check"><input id="duo-on" type="checkbox"> Свои два цвета для точек и перекраски</label>
+          <div class="row duo">
+            <label>Тёмный <input id="duo-ink" type="color" value="#1f3cff"></label>
+            <label>Светлый <input id="duo-paper" type="color" value="#ffd9e8"></label>
+          </div>
+        </div>
+        <label class="check"><input id="tone" type="checkbox"> Тёплый тон плёнки</label>
+        <label class="check"><input id="show-focus" type="checkbox" checked> Показывать центр на слайдах</label>
+        <label data-for="collage">Текст в углу <input id="caption" type="text" maxlength="80" autocomplete="off" spellcheck="false"></label>
+      </section>
+
+      <section role="tabpanel" id="panel-shapes" aria-labelledby="tab-shapes" hidden>
+        <div>
+          <span class="label">Мой штамп: рисуй мышкой</span>
+          <div id="pad" role="group" aria-label="Штамп 12 на 12"></div>
+          <div class="row">
+            <button id="pad-mirror" type="button" aria-pressed="true">Симметрия</button>
+            <button id="pad-random" type="button">Случайный</button>
+            <button id="pad-clear" type="button">Стереть</button>
+          </div>
+          <button id="pad-use" type="button" class="wide"></button>
+        </div>
+        <div>
+          <span class="label">Звёзды</span>
+          <label class="slide">Лучи <input id="star-points" type="range" min="3" max="12"><output></output></label>
+          <label class="slide">Толщина <input id="star-inner" type="range" min="10" max="90"><output></output></label>
+        </div>
+      </section>
+
+      <section role="tabpanel" id="panel-photos" aria-labelledby="tab-photos" hidden>
+        <div class="row">
+          <button id="from-folder" type="button">Из моей папки</button>
+          <button id="upload" type="button">Загрузить</button>
+        </div>
+        <p id="photos-hint"></p>
+        <div id="strip" role="group" aria-label="Фото"></div>
+      </section>
+    </div>
+
+    <footer>
+      <p id="status" role="status"></p>
+      <div class="row">
+        <select id="save-what" aria-label="Что сохранить">
+          <option value="all">Все слайды</option>
+          <option value="slide"></option>
+          <option value="pano">Панорама</option>
+          <option value="both">Слайды и панорама</option>
+          <optgroup label="Части выбранного слайда">
+            <option value="photos"></option>
+            <option value="versions"></option>
+            <option value="layers"></option>
+          </optgroup>
+        </select>
+        <select id="save-type" aria-label="Тип файла">
+          <option value="png">PNG</option>
+          <option value="jpg">JPG</option>
+        </select>
+      </div>
+      <div class="row">
+        <button id="save" type="button" class="primary">Сохранить <kbd>⌘S</kbd></button>
+        <button id="copy" type="button">Копировать</button>
+        <button id="reveal" type="button">Папка</button>
+      </div>
+      <button id="hide" type="button" class="quiet">Спрятать панель <kbd>H</kbd></button>
+    </footer>
+  </aside>
+
+  <button id="show" type="button" hidden>Панель <kbd>H</kbd></button>
+  <input id="files" type="file" multiple hidden accept="image/jpeg,image/png,image/webp,.heic,.heif">
+  <input id="directory" type="file" webkitdirectory hidden>
+
+  <dialog id="folder" aria-labelledby="folder-title">
+    <header>
+      <h2 id="folder-title"></h2>
+      <button id="folder-random" type="button">Случайные 24</button>
+      <button id="folder-clear" type="button">Сбросить</button>
+    </header>
+    <div id="folder-grid"></div>
+    <footer>
+      <p id="folder-note" role="status"></p>
+      <button id="folder-cancel" type="button">Отмена</button>
+      <button id="folder-add" type="button" class="primary">Добавить</button>
+    </footer>
+  </dialog>
+
+  <dialog id="projects" aria-labelledby="projects-title">
+    <header>
+      <h2 id="projects-title">Проекты</h2>
+      <button id="projects-close" type="button">Закрыть</button>
+    </header>
+    <p id="projects-note" role="status"></p>
+    <div id="projects-grid"></div>
+  </dialog>
+
+  <dialog id="feed" aria-labelledby="feed-title">
+    <header>
+      <h2 id="feed-title">В моей ленте</h2>
+      <button id="feed-add" type="button" title="Оставить обложку здесь как уже выложенный пост">Уже выложил</button>
+      <button id="feed-close" type="button">Закрыть</button>
+    </header>
+    <p id="feed-note" role="status"></p>
+    <div id="feed-grid"></div>
+  </dialog>
+
+  <dialog id="variants" aria-labelledby="variants-title">
+    <header>
+      <h2 id="variants-title">Варианты</h2>
+      <button id="variants-more" type="button" class="primary">Ещё 12</button>
+      <button id="variants-close" type="button">Закрыть</button>
+    </header>
+    <p id="variants-note" role="status"></p>
+    <div id="variants-grid"></div>
+    <footer>
+      <p id="taste-note"></p>
+      <button id="taste-clear" type="button">Забыть лайки</button>
+    </footer>
+  </dialog>
+
+  <div id="drop" aria-hidden="true"><p>Отпусти фото, чтобы добавить</p></div>
+
+  <script src="vendor/p5.min.js"></script>
+  <script src="vendor/jszip.min.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/geometry.js"></script>
+  <script src="js/photos.js"></script>
+  <script src="js/placeholders.js"></script>
+  <script src="js/shapes.js"></script>
+  <script src="js/context.js"></script>
+  <script src="js/modules.js"></script>
+  <script src="js/abstract.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/architecture.js"></script>
+  <script src="js/styles.js"></script>
+  <script src="js/variants.js"></script>
+  <script src="js/feed.js"></script>
+  <script src="js/viewer.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/folder.js"></script>
+  <script src="js/projects.js"></script>
+  <script src="sketch.js"></script>
+</body>
+</html>
