@@ -66,6 +66,10 @@
           <div id="sliders-space" data-for="collage"></div>
           <div id="sliders-photos"></div>
         </div>
+        <div>
+          <label>Рамка <select id="frame"></select></label>
+          <div id="sliders-frame"></div>
+        </div>
 
         <details id="tune">
           <summary>Настроить</summary>
@@ -194,6 +198,7 @@
         <button id="copy" type="button">Копировать</button>
         <button id="reveal" type="button">Папка</button>
       </div>
+      <button id="video-open" type="button" title="Оживить картинку и сохранить MP4">Сделать видео <kbd>R</kbd></button>
       <button id="hide" type="button" class="quiet">Спрятать панель <kbd>H</kbd></button>
     </footer>
   </aside>
@@ -249,22 +254,60 @@
     </footer>
   </dialog>
 
+  <dialog id="video" aria-labelledby="video-title">
+    <div id="video-stage"><canvas id="video-canvas" aria-label="Видео"></canvas></div>
+    <div id="video-side">
+      <header>
+        <h2 id="video-title">Видео</h2>
+        <button id="video-close" type="button">Закрыть</button>
+      </header>
+      <fieldset id="video-options">
+        <label>Что снять <select id="video-what">
+          <option value="slide"></option>
+          <option value="drive">Проезд по всем слайдам</option>
+          <option value="all">Каждый слайд отдельно</option>
+        </select></label>
+        <label>Размер <select id="video-size">
+          <option value="story">Сторис и рилс, 9:16</option>
+          <option value="own"></option>
+        </select></label>
+        <label>Длина <select id="video-length">
+          <option value="5">5 секунд</option>
+          <option value="10">10 секунд</option>
+          <option value="15">15 секунд</option>
+          <option value="30">30 секунд</option>
+        </select></label>
+        <label class="slide">Движение <input id="video-force" type="range" min="0" max="100"><output></output></label>
+      </fieldset>
+      <p id="video-hint"></p>
+      <footer>
+        <p id="video-note" role="status"></p>
+        <button id="video-save" type="button" class="primary">Сохранить MP4</button>
+        <button id="video-reveal" type="button">Папка</button>
+      </footer>
+    </div>
+  </dialog>
+
   <div id="drop" aria-hidden="true"><p>Отпусти фото, чтобы добавить</p></div>
 
   <script src="vendor/p5.min.js"></script>
   <script src="vendor/jszip.min.js"></script>
+  <script src="vendor/mp4-muxer.js"></script>
   <script src="js/util.js"></script>
   <script src="js/geometry.js"></script>
   <script src="js/photos.js"></script>
   <script src="js/placeholders.js"></script>
   <script src="js/shapes.js"></script>
   <script src="js/context.js"></script>
+  <script src="js/frame.js"></script>
   <script src="js/modules.js"></script>
   <script src="js/abstract.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/architecture.js"></script>
   <script src="js/styles.js"></script>
   <script src="js/variants.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/video.js"></script>
   <script src="js/feed.js"></script>
   <script src="js/viewer.js"></script>
   <script src="js/export.js"></script>

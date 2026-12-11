@@ -45,6 +45,7 @@
         ctx.imageSmoothingQuality = 'high';
         C.drawPhotos(ctx, { ...solo, B: 0, patches: [{ photo, x: 0, y: 0, w: W, h: H }] }, (p) => p.full(s.tone));
         C.grainOver(ctx, s.v.film, [[0, 0, W, H]]);
+        C.frameSlide(ctx, s);
       }
       yield { name: name(what === 'versions' ? 'вариант' : 'фото', i), blob: await encode(c, type) };
       if (photo !== s.lead) photo.trim(); // large copies of many photos add up

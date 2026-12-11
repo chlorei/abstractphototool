@@ -221,6 +221,8 @@
       b.addEventListener('click', () => edit(null, () => setValues(values)));
       $('looks').append(b);
     }
+    $('frame').append(...options(C.FRAMES));
+    $('frame').addEventListener('change', (e) => edit(null, () => { doc.frame = e.target.value; }));
     $('inks').append(...options(labels(C.INKS)));
     $('inks').addEventListener('change', (e) => edit(null, () => { doc.inks = e.target.value; }));
   }
@@ -510,6 +512,11 @@
       return c;
     });
     bindVariants();
+    C.setupVideo({
+      state: () => ({ doc, photos, roles, slide: view.slide, project: fileName(current.name) }),
+      ready: () => !exporting && !loading && !!current,
+      closed: refresh,
+    });
     bindSections();
     bindProjects();
     bindKeys();
@@ -538,6 +545,7 @@
         return;
       } else if (e.code === 'KeyM') mutate(); // physical keys, so Cyrillic layouts work
       else if (e.code === 'KeyV') $('variants-open').click();
+      else if (e.code === 'KeyR') $('video-open').click();
       else if (e.code === 'KeyH') toggleHud();
       else if (e.code === 'KeyL') toggleLock(view.slide);
       else if (!t.matches?.('input[type=range]')) {
@@ -582,6 +590,8 @@
       pressed(b, Object.keys(look).every((k) => look[k] === values[k]));
       b.disabled = scope === 'one' && locked;
     }
+    $('frame').value = C.FRAMES[doc.frame] ? doc.frame : 'none';
+    $('sliders-frame').hidden = doc.frame === 'none';
     $('inks').value = doc.inks;
     $('mine').checked = !!doc.mine;
 

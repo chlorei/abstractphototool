@@ -9,7 +9,10 @@
   const operation = (blend, dark) =>
     blend === 'tint' ? (dark ? 'screen' : 'multiply') : blend === 'invert' ? 'difference' : 'source-over';
 
+  C.blendOperation = operation;
+
   /** One layer of a slide, bleed included, on a transparent canvas. */
+  C.renderLayer = renderLayer;
   function renderLayer(s, m) {
     if (m.type === 'abstract') return C.renderAbstract(s, m);
     const canvas = C.makeCanvas(s.W + 2 * s.B, s.H), ctx = C.ctx2d(canvas);
@@ -33,6 +36,7 @@
       ctx.globalCompositeOperation = operation(m.blend, s.theme.dark);
       ctx.drawImage(renderLayer(s, m), -s.B, 0);
     }
+    C.frameSlide(ctx, s);
     return canvas;
   };
 
@@ -61,6 +65,7 @@
         last = performance.now();
       }
     }
+    slides.forEach((s, i) => C.frameSlide(ctx, s, i * W, 1 / k));
     return out;
   };
 
@@ -109,6 +114,7 @@
           ctx.drawImage(l.canvas, s.x - s.B, 0);
         }
       }
+      for (const s of ready) C.frameSlide(ctx, s.slide, s.x);
       ctx.restore();
       onFrame();
     }

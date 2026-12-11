@@ -45,6 +45,7 @@
     grid: { group: 'collage', label: 'Размер клетки', min: 8, max: 90, unit: 'px', to: (x) => x },
     sens: { group: 'collage', label: 'Детали', min: 0, max: 100, unit: '%', to: (x) => x / 100 },
     glitch: { group: 'collage', label: 'Глитч', min: 0, max: 100, unit: '%', to: (x) => x / 100 },
+    frame: slider('frame', 'Ширина рамки'),
     film: { group: 'both', label: 'Зерно и свечение', min: 0, max: 100, unit: '%', to: (x) => x / 100 },
   };
 
@@ -52,7 +53,7 @@
   const STARTER = ['............', '.....##.....', '....####....', '....#..#....', '...##..##...', '...######...',
     '..########..', '..##.##.##..', '.###....###.', '.##########.', '############', '............'];
 
-  const START_VALUES = () => ({ mix: 0, space: 45, grid: 30, sens: 50, glitch: 35, film: 35, amount: 100, ...C.LOOKS.liquid.values });
+  const START_VALUES = () => ({ mix: 0, frame: 40, space: 45, grid: 30, sens: 50, glitch: 35, film: 35, amount: 100, ...C.LOOKS.liquid.values });
   /** Fill in whatever a project saved by an older version does not have. */
   C.upgradeDoc = (doc) => ({ ...C.newDoc(), ...doc, values: { ...START_VALUES(), ...doc.values } });
 
@@ -64,6 +65,7 @@
     ground: 'white',
     duo: null, // { ink, paper } or null for automatic
     inks: 'photos', // key of C.INKS, used by Recolour
+    frame: 'none', // key of C.FRAMES
     tone: true,
     values: START_VALUES(),
     star: { points: 5, inner: 0.42 },
@@ -239,6 +241,7 @@
     caption: doc.caption,
     mode: doc.mode,
     inks: doc.inks,
+    frame: doc.frame,
     tone: doc.tone,
     duo: doc.duo && { ...doc.duo },
     pool: usable(photos, roles, 'detail').map((p) => p.id),
@@ -271,6 +274,7 @@
       const pool = from.pool.map((id) => byId.get(id)).filter(Boolean);
       const v = {}, a = {}; // what the collage and the abstract picture read
       for (const [k, def] of Object.entries(C.SLIDERS)) {
+        if (k === 'frame') continue; // drawn over the layers, so it must not redraw them
         (['collage', 'space', 'both', 'photos'].includes(def.group) ? v : a)[k] = def.to(from.values[k] ?? doc.values[k]);
       }
       const mode = modeOf(slide), next = doc.slides[index + 1];
@@ -291,6 +295,7 @@
         seed: slide.seed, shape: slide.shape, composition: slide.composition, zoom: slide.zoom,
         pool: v.mix ? cast : all,
         star: from.star, stamp: from.stamp, caption: from.caption, tone: from.tone, duo: from.duo,
+        frame: C.FRAMES[from.frame] && from.frame !== 'none' ? { kind: from.frame, size: percent(from.values.frame ?? doc.values.frame) } : null,
         inks: C.resolveInks(from.inks, from.duo, theme),
         palette: theme.palette,
         modules: mode === 'collage' ? slide.modules : mode === 'abstract' ? [picture] : [picture, ...slide.modules],

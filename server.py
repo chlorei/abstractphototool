@@ -172,7 +172,7 @@ class Handler(SimpleHTTPRequestHandler):
     def save_export(self, query):
         folder, name = export_folder(query), query.get("file", [""])[0]
         size = int(self.headers.get("Content-Length") or 0)
-        if not self.local() or not folder or not re.fullmatch(r"v\d+ (слайд \d+( (фото|вариант|слой) \d+[\w -]{0,40})?|панорама)\.(png|jpg)", name):
+        if not self.local() or not folder or not re.fullmatch(r"v\d+ (слайд \d+( (фото|вариант|слой) \d+[\w -]{0,40})?|панорама)\.(png|jpg)|v\d+ видео (слайд \d+|проезд)\.mp4", name):
             return self.send_error(403)
         if not 0 < size <= MAX_IMAGE:
             return self.send_error(413)

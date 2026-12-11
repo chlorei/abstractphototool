@@ -29,7 +29,7 @@
 
   /** Describe the open project as a style. */
   C.captureStyle = (doc, name) => copy({
-    name, mode: doc.mode, ground: doc.ground, tone: doc.tone, inks: doc.inks, duo: doc.duo, values: doc.values,
+    name, mode: doc.mode, ground: doc.ground, tone: doc.tone, inks: doc.inks, duo: doc.duo, frame: doc.frame, values: doc.values,
     slides: doc.mode === 'abstract' ? undefined : doc.slides.map(({ shape, composition, modules }) => ({
       shape, composition, modules: modules.map(({ seed, ...m }) => m),
     })),
@@ -40,7 +40,7 @@
    * sliders may stray from the style, so that Mutate does not repeat itself
    */
   C.applyStyle = function (doc, style, r, vary = 0) {
-    for (const key of ['mode', 'ground', 'tone', 'inks', 'duo']) if (style[key] !== undefined) doc[key] = copy(style[key]);
+    for (const key of ['mode', 'ground', 'tone', 'inks', 'duo', 'frame']) if (style[key] !== undefined) doc[key] = copy(style[key]);
     for (const [key, value] of Object.entries(style.values)) {
       const def = C.SLIDERS[key];
       if (!def) continue;

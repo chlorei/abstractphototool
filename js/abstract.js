@@ -101,6 +101,8 @@
     uniform float recolour, steps, split, sat, contrast, film;
     uniform float fade, leak, night, bokeh, dust;
     uniform vec3 inks[5];
+    uniform float res; // slide pixels per drawn pixel; 1 except in small video previews
+    uniform vec4 move; // video: place on a circle (xy), strength, frame of the dust; 0 in a still
     uniform int seam; // 0 draws the picture; 1 and 2 the dissolve at the left and right seam
     out vec4 result;
     const float PI = 3.14159265;
@@ -129,7 +131,8 @@
     }
 
     void main() {
-      vec2 px = vec2(gl_FragCoord.x - bleed, canvas.y - gl_FragCoord.y);
+      vec2 px = vec2(gl_FragCoord.x * res - bleed, canvas.y - gl_FragCoord.y * res);
+      vec2 drift = move.xy * move.z; // returns to 0 at the end of a loop
       vec2 q = (px - att) / unit;
       if (seam > 0) { // gone at the outer end of the bleed, with a wandering edge
         float inward = seam == 1 ? px.x + bleed : canvas.x - bleed - px.x;
@@ -142,8 +145,8 @@
 
       if (mirror > 0.5) {
         float wedge = PI / mirror, a = atan(q.y, q.x) + PI * 0.5;
-        a = abs(mod(a + wedge, 2.0 * wedge) - wedge);
-        q = length(q) * vec2(cos(a + dice.x * 2.0), sin(a + dice.x * 2.0));
+        a = abs(mod(a + wedge, 2.0 * wedge) - wedge) + dice.x * 2.0 + drift.x * 0.35;
+        q = length(q) * vec2(cos(a), sin(a));
       }
       if (glass > 0.0) {
         float tilt = dice.y < 0.6 ? 0.0 : (dice.y - 0.8) * 4.0, rib = mix(0.025, 0.16, waves);
@@ -157,13 +160,14 @@
       if (stretch > 0.0) { // past a wavy line, one row of pixels runs on
         float angle = floor(dice.z * 4.0) * PI * 0.5 + (dice.w < 0.35 ? PI * 0.25 : 0.0);
         vec2 d = vec2(cos(angle), sin(angle));
-        float across = dot(q, vec2(-d.y, d.x)), edge = (noise(vec2(across * freq * 0.7, 3.0) + seed) - 0.5) * 0.3 - 0.05;
+        float across = dot(q, vec2(-d.y, d.x)), edge = (noise(vec2(across * freq * 0.7, 3.0) + seed + drift) - 0.5) * 0.3 - 0.05;
         q -= d * max(0.0, dot(q, d) - edge) * min(stretch, 0.985);
       }
-      if (twist > 0.0) q = turn(q, (dice.x < 0.5 ? -1.0 : 1.0) * twist * 5.0 * exp(-dot(q, q) * 3.0));
+      if (move.z > 0.0) q = q * (1.0 - 0.06 * drift.y) + drift * 0.07; // the photo floats under the effects
+      if (twist > 0.0) q = turn(q, (dice.x < 0.5 ? -1.0 : 1.0) * twist * (1.0 + 0.4 * drift.x) * 5.0 * exp(-dot(q, q) * 3.0));
       if (flow > 0.0) {
-        vec2 bend = fbm2(q * freq + seed);
-        q += fbm2(q * freq + seed + bend * 3.2 + 5.0) * flow * mix(0.4, 1.7, waves);
+        vec2 bend = fbm2(q * freq + seed + drift * 0.8);
+        q += fbm2(q * freq + seed + bend * 3.2 + 5.0 - drift.yx * 0.5) * flow * mix(0.4, 1.7, waves);
       }
 
       // Smear runs along a curved path, blur fills a disc, colour split spreads
@@ -180,7 +184,7 @@
       for (int i = 0; i < pairs; i++) {
         float t = (float(i) + (pairs > 1 ? jitter : 0.0)) / float(pairs);
         if (smear > 0.0) {
-          float a = noise(ahead * path + seed + 40.0) * 9.0, b = noise(behind * path + seed + 40.0) * 9.0;
+          float a = noise(ahead * path + seed + 40.0 + drift * 0.5) * 9.0, b = noise(behind * path + seed + 40.0 + drift * 0.5) * 9.0;
           ahead += vec2(cos(a), sin(a)) * reach;
           behind -= vec2(cos(b), sin(b)) * reach;
         }
@@ -231,7 +235,7 @@
         c = mix(c, aged * (1.0 - 0.45 * smoothstep(0.2, 0.62, dot(corner, corner))), fade);
       }
       if (leak > 0.0) { // light through the camera back: an orange band, dark film at its sides
-        float u = px.x / (canvas.x - 2.0 * bleed) + (noise(vec2(px.y / unit * 1.3, 7.0) + seed) - 0.5) * 0.10;
+        float u = px.x / (canvas.x - 2.0 * bleed) + (noise(vec2(px.y / unit * 1.3, 7.0) + seed) - 0.5) * 0.10 + drift.x * 0.15;
         float from = mix(-0.15, 0.22, dice.z), to = mix(0.80, 1.20, dice.w);
         float band = smoothstep(from - 0.04, from + 0.20, u) * (1.0 - smoothstep(to - 0.22, to + 0.04, u));
         vec3 burn = mix(vec3(0.60, 0.15, 0.06), vec3(0.92, 0.36, 0.18), smoothstep(0.0, 0.40, tone));
@@ -247,7 +251,7 @@
       if (dust > 0.0) { // specks and a few short hairs on the negative
         for (int i = 0; i < 2; i++) {
           float size = i == 0 ? 0.05 : 0.17;
-          vec2 at = px / unit / size + seed + float(i) * 31.0;
+          vec2 at = px / unit / size + seed + float(i) * 31.0 + move.w * vec2(13.0, 7.0);
           ivec2 cell = ivec2(floor(at));
           if (hash(cell) > dust * (i == 0 ? 0.16 : 0.22)) continue;
           vec2 d = fract(at) - 0.3 - 0.4 * vec2(hash(cell + 71), hash(cell + 133));
@@ -338,67 +342,128 @@
   C.abstractKey = (s, m) =>
     JSON.stringify(['abstract', m.seed, s.W, s.H, s.fade, s.att, s.zoom, s.lead.id, s.mixKey, s.tone, s.v.film, s.a, s.inks]);
 
-  /** Draw one slide, bleed included. @returns canvas of W + 2B by H */
-  C.renderAbstract = function (s, m) {
-    const { W, H, B, a, lead, att } = s;
-    const out = C.makeCanvas(W + 2 * B, H), ctx = C.ctx2d(out);
+  /** How the photos of a slide become the picture's texture. */
+  function sourceOf(s) {
+    const { W, H, B, lead } = s, width = W + 2 * B;
     // Same crop as the collage plate, so the focal point sits on the same subject.
     // Several photos are first laid out side by side, then bent as one picture.
     const several = s.cast.length > 1;
-    const src = several ? { width: out.width, height: H } : lead.full(s.tone);
-    const crop = several ? { sx: 0, sy: 0, sw: out.width } : C.cropOf(src, lead, W, H, B, s.zoom);
+    const src = several ? { width, height: H } : lead.full(s.tone);
+    const crop = several ? { sx: 0, sy: 0, sw: width } : C.cropOf(src, lead, W, H, B, s.zoom);
     const layOut = (c) => {
       const p = C.ctx2d(c);
       p.imageSmoothingQuality = 'high';
       C.drawPhotos(p, s, (photo, small) => (small ? photo.fragment(s.tone) : photo.full(s.tone)));
       return c;
     };
-    const card = ready();
-    if (card) {
-      const { gl, canvas, at } = card, r = C.rng(m.seed, 'abstract');
-      if (canvas.width !== out.width || canvas.height !== out.height) { canvas.width = out.width; canvas.height = out.height; }
-      gl.viewport(0, 0, out.width, out.height);
-      bindSource(card, `${several ? `${s.mixKey},${s.zoom},${W},${H}` : lead.id},${s.tone}`, () => (several ? layOut(C.makeCanvas(out.width, H)) : src));
-      const unit = Math.min(W, H), k = crop.sw / out.width;
-      const amount = a.amount; // the master slider scales everything that bends the picture
-      const set = (name, ...v) => gl[`uniform${v.length}f`](at(name), ...v);
-      set('canvas', out.width, H);
-      set('bleed', B);
-      set('unit', unit);
-      set('texels', k);
-      set('att', att.x, att.y);
-      set('attUv', (crop.sx + (att.x + B) * k) / src.width, (crop.sy + att.y * k) / src.height);
-      set('scale', (unit * k) / src.width, (unit * k) / src.height);
-      set('zoom', 1 + a.close * amount * 7);
-      set('seed', r.range(0, 200), r.range(0, 200));
-      set('dice', r(), r(), r(), r());
-      const ranges = s.cast.map(toneRange);
-      set('range', ...[0, 1].map((i) => ranges.reduce((sum, q) => sum + q[i], 0) / ranges.length));
-      for (const name of ['flow', 'twist', 'stretch', 'smear', 'glass']) set(name, a[name] * amount);
-      set('blurry', a.blur * amount);
-      set('steps', a.steps * Math.min(1, amount));
-      set('split', a.split * amount);
-      set('mirror', amount > 0 ? a.mirror : 0);
-      for (const name of ['waves', 'recolour', 'sat', 'contrast', 'fade', 'leak', 'night', 'bokeh', 'dust']) set(name, a[name]);
-      set('film', s.v.film);
-      gl.uniform3fv(at('inks'), s.inks);
-      gl.uniform1i(at('seam'), 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      ctx.drawImage(canvas, 0, 0);
-    } else {
-      layOut(out);
+    return {
+      src, crop, layOut,
+      key: `${several ? `${s.mixKey},${s.zoom},${W},${H}` : lead.id},${s.tone}`,
+      upload: () => (several ? layOut(C.makeCanvas(width, H)) : src),
+    };
+  }
+
+  /**
+   * Draw the picture into the shared GPU canvas.
+   * @param move the `move` uniform; res: slide pixels per drawn pixel
+   * @param span [from, to] drawn columns that will be seen, in drawn pixels
+   */
+  function paint(card, s, m, { src, crop, key, upload }, move = [0, 0, 0, 0], res = 1, span = null) {
+    const { W, H, B, a, att } = s, width = W + 2 * B;
+    const { gl, canvas, at } = card, r = C.rng(m.seed, 'abstract');
+    const w = Math.round(width / res), h = Math.round(H / res);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    bindSource(card, key, upload);
+    const unit = Math.min(W, H), k = crop.sw / width;
+    const amount = a.amount; // the master slider scales everything that bends the picture
+    const set = (name, ...v) => gl[`uniform${v.length}f`](at(name), ...v);
+    set('canvas', width, H);
+    set('bleed', B);
+    set('unit', unit);
+    set('texels', k);
+    set('att', att.x, att.y);
+    set('attUv', (crop.sx + (att.x + B) * k) / src.width, (crop.sy + att.y * k) / src.height);
+    set('scale', (unit * k) / src.width, (unit * k) / src.height);
+    set('zoom', 1 + a.close * amount * 7);
+    set('seed', r.range(0, 200), r.range(0, 200));
+    set('dice', r(), r(), r(), r());
+    const ranges = s.cast.map(toneRange);
+    set('range', ...[0, 1].map((i) => ranges.reduce((sum, q) => sum + q[i], 0) / ranges.length));
+    for (const name of ['flow', 'twist', 'stretch', 'smear', 'glass']) set(name, a[name] * amount);
+    set('blurry', a.blur * amount);
+    set('steps', a.steps * Math.min(1, amount));
+    set('split', a.split * amount);
+    set('mirror', amount > 0 ? a.mirror : 0);
+    for (const name of ['waves', 'recolour', 'sat', 'contrast', 'fade', 'leak', 'night', 'bokeh', 'dust']) set(name, a[name]);
+    set('film', s.v.film);
+    set('res', res);
+    set('move', ...move);
+    gl.uniform3fv(at('inks'), s.inks);
+    gl.uniform1i(at('seam'), 0);
+    if (span) {
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(Math.floor(span[0]), 0, Math.max(1, Math.ceil(span[1] - span[0]) + 1), h);
     }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
+  }
+
+  /** The dissolve at one seam, from the settings the last `paint` left in place. */
+  function paintSeam({ gl, at }, side) {
+    gl.uniform1i(at('seam'), side);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** Draw one slide, bleed included. @returns canvas of W + 2B by H */
+  C.renderAbstract = function (s, m) {
+    const { W, H, B } = s;
+    const out = C.makeCanvas(W + 2 * B, H), ctx = C.ctx2d(out);
+    const source = sourceOf(s), card = ready();
+    if (card) {
+      paint(card, s, m, source);
+      ctx.drawImage(card.canvas, 0, 0);
+    } else source.layOut(out);
     C.grainOver(ctx, s.v.film, [[0, 0, out.width, H]]);
 
     for (const side of s.fade) { // dissolve into a neighbour across the seam
       if (card) {
-        const { gl, canvas, at } = card;
-        gl.uniform1i(at('seam'), side);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        paintSeam(card, side);
         ctx.globalCompositeOperation = 'destination-in';
-        ctx.drawImage(canvas, 0, 0);
+        ctx.drawImage(card.canvas, 0, 0);
       } else ctx.clearRect(side === 1 ? 0 : W + B, 0, B, H);
     }
     return out;
+  };
+
+  /**
+   * The same picture for one frame of a video, on a canvas that is used again.
+   * @param out canvas of the drawn size; masks: Map that keeps the seams
+   * @param grain [x, y] where the grain starts, so it moves
+   */
+  C.frameAbstract = function (out, s, m, { move, res, span, grain, masks }) {
+    const card = ready(), ctx = C.ctx2d(out), { W, H, B } = s;
+    ctx.globalCompositeOperation = 'source-over';
+    if (!card) throw new Error('этот браузер не умеет рисовать абстракцию');
+    paint(card, s, m, sourceOf(s), move, res, span);
+    ctx.drawImage(card.canvas, 0, 0);
+    if (s.v.film) {
+      ctx.save();
+      ctx.scale(1 / res, 1 / res);
+      ctx.translate(-grain[0], -grain[1]);
+      C.grainOver(ctx, s.v.film, [[...grain, W + 2 * B, H]]);
+      ctx.restore();
+    }
+    for (const side of s.fade) {
+      const key = `${s.index},${side}`;
+      if (!masks.has(key)) {
+        paintSeam(card, side);
+        const mask = C.makeCanvas(out.width, out.height);
+        C.ctx2d(mask).drawImage(card.canvas, 0, 0);
+        masks.set(key, mask);
+      }
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.drawImage(masks.get(key), 0, 0);
+    }
   };
 })();

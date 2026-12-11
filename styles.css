@@ -158,12 +158,12 @@ fieldset:disabled { opacity: .45; }
 #show { position: fixed; right: 14px; bottom: 14px; }
 
 /* ---- Dialogs: project folder and projects ---- */
-#folder, #projects, #feed, #variants { width: min(1080px, calc(100vw - 28px)); height: min(760px, calc(100dvh - 28px)); border: 0; padding: 20px; background: var(--panel); color: var(--text); }
+#folder, #projects, #feed, #variants, #video { width: min(1080px, calc(100vw - 28px)); height: min(760px, calc(100dvh - 28px)); border: 0; padding: 20px; background: var(--panel); color: var(--text); }
 #folder[open], #projects[open], #feed[open], #variants[open] { display: flex; flex-direction: column; gap: 14px; }
-#folder::backdrop, #projects::backdrop, #feed::backdrop, #variants::backdrop { background: rgb(0 0 0 / .6); }
+#folder::backdrop, #projects::backdrop, #feed::backdrop, #variants::backdrop, #video::backdrop { background: rgb(0 0 0 / .6); }
 #folder header, #folder footer, #projects header, #feed header, #variants header, #variants footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-#folder h2, #folder-note, #projects h2, #feed h2, #variants h2, #taste-note { flex: 1; }
-#folder h2, #projects h2, #feed h2, #variants h2 { font-size: 19px; }
+#folder h2, #folder-note, #projects h2, #feed h2, #variants h2, #video h2, #taste-note { flex: 1; }
+#folder h2, #projects h2, #feed h2, #variants h2, #video h2 { font-size: 19px; }
 #folder-note { color: var(--mute); }
 #folder-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
 #folder-grid button { position: relative; aspect-ratio: 1; padding: 0; border-radius: 0; user-select: none; }
@@ -222,3 +222,20 @@ fieldset:disabled { opacity: .45; }
 #variants-grid canvas { display: block; width: 100%; height: 100%; }
 #variants-grid .heart { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 34px; text-align: center; background: rgb(27 28 30 / .85); }
 #variants-grid .heart[aria-pressed=true] { background: var(--text); color: #c2261c; }
+
+/* ---- Video ---- */
+#video[open] { display: flex; gap: 20px; }
+#video { height: calc(100dvh - 28px); max-height: 1000px; }
+#video-stage { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+#video-canvas { display: block; max-width: 100%; max-height: 100%; }
+#video-side { width: 300px; flex: none; display: flex; flex-direction: column; gap: 18px; }
+#video-side header { display: flex; align-items: center; }
+#video-side footer { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+#video-note { flex: 1 0 100%; min-height: 18px; overflow-wrap: anywhere; }
+#video-note, #video-hint { color: var(--mute); }
+#video-save { flex: 1; padding: 10px 12px; }
+#video-open { text-align: center; }
+@media (max-width: 760px) {
+  #video[open] { flex-direction: column; }
+  #video-side { width: 100%; }
+}

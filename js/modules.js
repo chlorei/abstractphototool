@@ -341,6 +341,55 @@
   };
 
   // ==========================================================================
+  // Prints: whole photos with white edges, tossed on the table
+  // ==========================================================================
+  modules.prints = {
+    label: 'Снимки с краями', mass: true, weight: 0.9,
+    variants: { print: 'Белые края', worn: 'Старые отпечатки', polaroid: 'Полароиды' },
+    draw(M) {
+      const { ctx, r, W, H, s, m, v, U } = M, kind = m.variant;
+      const n = Math.round(lerp(6, 2, v.space)), side = Math.min(W, H);
+      // The lead photo lies on top; the others show once before any repeats.
+      const others = s.pool.filter((p) => p !== s.lead).map((p) => [r(), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+      const deck = Array.from({ length: n }, (_, i) => (i === n - 1 || !others.length ? s.lead : others[i % others.length]));
+      const placed = [];
+      deck.forEach((photo, i) => {
+        M.used.add(photo);
+        const src = photo.fragment(s.tone), top = i === n - 1;
+        const shape = kind === 'polaroid' ? 0.84 : C.clamp(src.width / src.height, 0.66, 1.5); // width to height
+        const size = side * (top ? lerp(0.66, 0.5, v.space) : r.range(0.34, 0.52));
+        const w = size * Math.min(1, Math.sqrt(shape)), h = w / shape;
+        let best = null;
+        for (let t = 0; t < 14; t++) {
+          const x = r.range(w * 0.4, W - w * 0.4), y = r.range(h * 0.5, H - h * 0.5);
+          const clear = Math.min(1, ...placed.map((p) => Math.hypot(p.x - x, p.y - y) / (side * 0.5)));
+          const q = M.weight(x, y) * 0.5 + clear + r() * 0.15;
+          if (!best || q > best.q) best = { x, y, q };
+        }
+        placed.push(best);
+        const edge = side * (kind === 'polaroid' ? 0.026 : 0.022), bottom = kind === 'polaroid' ? 3.6 : 1;
+        const tall = h + (bottom - 1) * edge, c = C.cover(src, { x: 0, y: 0, w, h }, photo.info.focus);
+        ctx.save();
+        ctx.translate(best.x, best.y);
+        ctx.rotate(r.gauss() * 0.11);
+        ctx.translate(-w / 2, -tall / 2);
+        ctx.shadowColor = 'rgba(0,0,0,.38)';
+        ctx.shadowBlur = 26 * U;
+        ctx.shadowOffsetY = 8 * U;
+        ctx.fillStyle = '#faf8f3';
+        ctx.fillRect(0, 0, w, tall);
+        ctx.shadowColor = 'transparent';
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(src, c.sx, c.sy, c.sw, c.sh, 0, 0, w, h);
+        C.grainOver(ctx, v.film, [[0, 0, w, h]]);
+        C.paintFrame(ctx, kind, w, tall, edge, r);
+        ctx.restore();
+      });
+    },
+  };
+
+  // ==========================================================================
   // E. Slit-scan and pixel sorting
   // ==========================================================================
   modules.slit = {
