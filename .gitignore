@@ -22,3 +22,7 @@
 .DS_Store
 __pycache__/
 *.part
+
+node_modules/
+test-results/
+playwright-report/

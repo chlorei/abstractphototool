@@ -30,6 +30,7 @@ TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
          ".webp": "image/webp", ".heic": "image/heic", ".heif": "image/heif"}
 SIZES = {"thumb": 240, "photo": 2400}
 SIPS = shutil.which("sips")
+PAGE = APP / "dist"  # the built page, see package.json
 LISTS = {"/api/styles": APP / "styles.json",  # the user's own styles
          "/api/taste": APP / "taste.json"}    # variants they liked
 FEED = APP / "feed"  # earlier posts for the feed preview, newest name last
@@ -121,7 +122,7 @@ def discard(path, bin_):
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(APP), **kwargs)
+        super().__init__(*args, directory=str(PAGE), **kwargs)
 
     def do_GET(self):
         if not self.local():

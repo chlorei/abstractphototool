@@ -43,7 +43,9 @@
 Чтобы выключить студию, закрой окно Терминала. Если macOS не даёт открыть `start.command`, запусти
 вторым способом.
 
-Можно открыть и просто `index.html`, но тогда проекты не сохраняются, примерки в ленте нет,
+Ставить больше ничего не нужно: собранная страница уже лежит в `dist/`.
+
+Можно открыть и просто `dist/index.html`, но тогда проекты не сохраняются, примерки в ленте нет,
 а картинки скачиваются в «Загрузки».
 
 ## Как пользоваться
@@ -84,27 +86,45 @@
 
 ## Устройство
 
-Без сборки и зависимостей для установки: обычный JavaScript, p5.js, Canvas 2D и WebGL 2.
+TypeScript, Canvas 2D, WebGL 2 и WebCodecs, без фреймворков. Собирает Vite, проверяют Vitest и Playwright.
 
 | Файл | За что отвечает |
 | --- | --- |
-| `sketch.js` | состояние, панель, клавиши, проекты |
-| `js/architecture.js` | документ: слайды, ползунки, новые варианты, закрепление |
-| `js/engine.js` | слои, кеш, сборка картинки, превью |
-| `js/modules.js`, `js/shapes.js`, `js/geometry.js` | слои коллажа, фигуры, геометрия |
-| `js/context.js` | что слой знает о фото: цвета, контуры, свободное место |
-| `js/abstract.js` | шейдер абстракции, эффекты, палитры |
-| `js/motion.js`, `js/video.js` | движение, окно видео, запись MP4 через WebCodecs |
-| `js/frame.js` | рамки |
-| `js/styles.js`, `js/variants.js`, `js/feed.js` | стили и лайки, страница вариантов, примерка |
-| `js/photos.js`, `js/folder.js`, `js/placeholders.js` | чтение фото, выбор из папки, картинки для примера |
-| `js/projects.js`, `js/export.js`, `js/viewer.js` | проекты, сохранение картинок, просмотр |
+| `src/main.ts` | состояние, панель, клавиши, проекты |
+| `src/types.ts`, `src/dom.ts` | из чего состоит проект, элементы страницы |
+| `src/architecture.ts` | документ: слайды, ползунки, новые варианты, закрепление |
+| `src/engine.ts` | слои, кеш, сборка картинки, превью |
+| `src/modules.ts`, `src/shapes.ts`, `src/geometry.ts` | слои коллажа, фигуры, геометрия |
+| `src/context.ts` | что слой знает о фото: цвета, контуры, свободное место |
+| `src/abstract.ts` | шейдер абстракции, эффекты, палитры |
+| `src/motion.ts`, `src/video.ts` | движение, окно видео, запись MP4 |
+| `src/frame.ts` | рамки |
+| `src/styles.ts`, `src/variants.ts`, `src/feed.ts` | стили и лайки, страница вариантов, примерка |
+| `src/photos.ts`, `src/folder.ts`, `src/placeholders.ts` | чтение фото, выбор из папки, картинки для примера |
+| `src/projects.ts`, `src/export.ts` | проекты, сохранение картинок |
+| `src/stage.ts`, `src/viewer.ts` | холст на экране, просмотр |
 | `server.py`, `start.command` | запуск. Сервер виден только этому компьютеру (127.0.0.1) |
+| `dist/` | готовая сборка. Руками не менять |
 
-Новый слой коллажа добавляется записью в `C.MODULES` с полями `label`, `weight`, `variants`
+Новый слой коллажа добавляется записью в `MODULES` с полями `label`, `weight`, `variants`
 и `draw(M)`. После этого он сам появится в меню и в новых вариантах.
+
+### Если хочешь менять код
+
+Понадобится [Node.js](https://nodejs.org) 22 или новее.
+
+```sh
+npm install
+npm run dev           # страница, которая обновляется сама; рядом держи запущенный server.py
+npm test              # логика
+npm run build         # проверить типы и собрать dist/
+npm run test:browser  # собранная студия в Chrome: варианты, сохранение, видео, проекты
+```
+
+`dist/` хранится в репозитории, чтобы студия запускалась без Node. Поэтому после правок собери её
+и закоммить вместе с кодом.
 
 ## Чужой код
 
-В `vendor/` лежат [p5.js](https://p5js.org) 1.11.13 (LGPL-2.1), [JSZip](https://stuk.github.io/jszip/)
-3.10.1 (MIT или GPL-3.0), [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2 (MIT) и [heic-to](https://github.com/hoppergee/heic-to) 1.6.7 (LGPL-3.0).
+[JSZip](https://stuk.github.io/jszip/) (MIT или GPL-3.0), [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) (MIT)
+и [heic-to](https://github.com/hoppergee/heic-to) (LGPL-3.0). Тексты лицензий лежат в `dist/licenses.txt`.

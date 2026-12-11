@@ -1,0 +1,28 @@
+{
+  "name": "abstract-photo-tool",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "check": "tsc",
+    "test": "vitest run",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "heic-to": "^1.6.7",
+    "jszip": "^3.10.1",
+    "mp4-muxer": "^5.2.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
